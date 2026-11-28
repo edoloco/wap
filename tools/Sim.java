@@ -678,6 +678,9 @@ public class Sim {
         boolean crumble=false;for(int i=0;i<300&&!w.pillars.isEmpty();i++){w.step(new int[2]);for(Fx f:w.fx)if(f.type==Fx.CRUMBLE)crumble=true;w.fx.clear();}
         int kin=0;for(int y=400;y<600;y++)for(int x=400;x<800;x++)if(w.t.at(x,y)==Terrain.KINETIC)kin++;check(w.pillars.isEmpty()&&crumble&&kin==0,"se deshacen en tierra a los ~7 s");
         check(Wpn.ALL[Wpn.index("GROUND BENDER")].element==Wpn.E_EARTH,"GROUND BENDER es de tierra");
+        {w=flat();a=w.robots[0];a.facing=1;Wpn gb=Wpn.ALL[Wpn.index("GROUND BENDER")];w.bend(gb,0,a.px,a.py,1);for(int i=0;i<60;i++)w.step(new int[2]);w.bend(gb,0,a.px,a.py,1);for(int i=0;i<60;i++)w.step(new int[2]);
+            check(w.pillars.size()==6&&w.pillars.get(3).base<w.pillars.get(0).base,"un segundo GROUND BENDER se monta sobre los pilares");
+            Renderer rd=new Renderer();rd.reset(w);rd.freeCam=true;rd.camX=a.px+80;rd.camY=a.py-90;BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g=new J(im);rd.drawWorld(g,w,0);rd.drawWorld(g,w,0);ImageIO.write(im,"png",new File(out,"43c_pilares_juntos.png"));}
     }
     public static void main(String[] a)throws Exception{armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }

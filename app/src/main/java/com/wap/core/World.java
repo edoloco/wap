@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 32;
+    public static final int RULES = 33;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -292,12 +292,27 @@ public final class World {
     /** GROUND BENDER: tres pilares de tierra (chico, mediano y grande) que se levantan uno tras otro hacia adelante. */
     public void bend(Wpn w, int owner, float x, float y, int facing) {
         int[][] p = {{40, 30, 28, 0}, {80, 30, 48, 8}, {126, 30, 80, 16}}; // {distancia, ancho, alto, espera}
-        for (int[] q : p) {
+        for (int k = 0; k < p.length; k++) { int[] q = p[k];
             int cx = (int) x + q[0] * facing, gy = (int) y - 30, n = 0; while (n < 160 && !t.solid(cx, gy + 1)) { gy++; n++; } if (n >= 160) continue;
-            while (t.solid(cx, gy) && gy > y - 60) gy--; // la superficie
-            pillars.add(new Pillar(cx - q[1] / 2, gy + 1, q[1], q[2], q[3], owner, w.dmg, w.knock, facing, pillars.size() % 3));
+            while (t.solid(cx, gy) && gy > y - 60 - (pillars.isEmpty() ? 0 : 140)) gy--; // la superficie (sobre otro pilar, su cima)
+            Pillar np = new Pillar(cx - q[1] / 2, gy + 1, q[1], q[2], q[3], owner, w.dmg, w.knock, facing, k);
+            for (Pillar under : pillars) if (under.wait == 0 && under.h == under.maxH && under.at(cx, gy + 1)) { fuse(under, np); break; } // encima de otro pilar: se unen en una sola roca
+            pillars.add(np);
         }
         fx(Fx.SLAM, x + facing * 30, y, 1, owner);
+    }
+    /** El pilar de abajo ensancha su punta hasta la base del de arriba, para que se vean como una sola pieza. */
+    void fuse(Pillar under, Pillar top) {
+        int nl = Integer.MAX_VALUE, nr = Integer.MIN_VALUE, br = top.maxH - 1; // la base del nuevo, en x del mundo
+        for (int c = 0; c < top.w; c++) if (top.m[br * top.w + c]) { nl = Math.min(nl, top.x + c); nr = Math.max(nr, top.x + c); }
+        if (nl > nr) return; int K = Math.min(under.h, 18), kl = under.x + under.w, kr = under.x - 1;
+        for (int c = 0; c < under.w; c++) if (under.m[(K - 1) * under.w + c]) { kl = Math.min(kl, under.x + c); kr = Math.max(kr, under.x + c); }
+        if (kl > kr) { kl = nl; kr = nr; }
+        for (int r = 0; r < K; r++) {
+            float f = r / (float) K; int l = Math.round(nl + (kl - nl) * f), rr = Math.round(nr + (kr - nr) * f);
+            for (int wx = Math.max(l, under.x); wx <= Math.min(rr, under.x + under.w - 1); wx++) { int i = r * under.w + wx - under.x; if (!under.m[i]) { under.m[i] = true; under.solid++; } }
+        }
+        paintPillar(under, true); under.life = Math.max(under.life, PILLAR_LIFE + top.wait + top.maxH / PILLAR_RISE + 1); // y se deshacen juntos
     }
     void paintPillar(Pillar p, boolean on) {
         for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { if (!p.m[r * p.w + c]) continue; int px = p.x + c, py = p.base - p.h + r, k = t.at(px, py);

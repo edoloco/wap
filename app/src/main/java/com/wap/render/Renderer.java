@@ -177,8 +177,8 @@ public final class Renderer {
                 break; }
             case Fx.CRUMBLE: { // el pilar se deshace en tierra: solo adorno
                 int n = 10 + (int) (f.a * .6f); float hw = Math.max(6, f.b / 2);
-                for (int i = 0; i < n; i++) { P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + (r.nextFloat() - .5f) * f.a, (r.nextFloat() - .5f) * 2.2f, -r.nextFloat() * 1.5f, 30 + r.nextInt(20), 1.2f + r.nextFloat() * 1.6f, r.nextInt(3) == 0 ? 0xFF5A3A22 : r.nextBoolean() ? 0xFF8A5E3A : 0xFFB0835A); p.g = .2f; }
-                for (int i = 0; i < 5; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + f.a / 2 - 2, (r.nextFloat() - .5f), -.3f, 26, 3, 0x88B09070); p.g = 0; }
+                for (int i = 0; i < n; i++) { P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + (r.nextFloat() - .5f) * f.a, (r.nextFloat() - .5f) * 2.2f, -r.nextFloat() * 1.5f, 30 + r.nextInt(20), 1.2f + r.nextFloat() * 1.6f, r.nextInt(3) == 0 ? 0xFF65666E : r.nextBoolean() ? 0xFF94959A : 0xFFAEADA8); p.g = .2f; }
+                for (int i = 0; i < 5; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + f.a / 2 - 2, (r.nextFloat() - .5f), -.3f, 26, 3, 0x889A9A9E); p.g = 0; }
                 break; }
             case Fx.ICE: { int n = f.a == 2 ? 26 : f.a == 1 ? 14 : 5; for (int i = 0; i < n; i++) { P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * 30, f.y + (r.nextFloat() - .5f) * 40, (r.nextFloat() - .5f) * (f.a == 2 ? 6 : 2), -r.nextFloat() * (f.a == 2 ? 4 : 1.5f), 30, f.a == 2 ? 2.4f : 1.4f, r.nextBoolean() ? 0xFFE6F6FF : 0xFF9AD8FF); } break; }
             case Fx.BEAM: beams.add(new float[]{f.x, f.y, f.c, f.d, f.b == 1 ? 12 : 3, f.b}); break;
@@ -450,7 +450,7 @@ public final class Renderer {
                 g.tile(id, px, S, d, tx * S, ty * S);
             }
         for (Prop p : w.props) if (!p.gone && p.x < x0 + vw && p.x + p.w > x0 && p.y < y0 + vh && p.y + p.h > y0) { prop(g, p); damage(g, p); }
-        for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, p); // GROUND BENDER: opaco, con el terreno
+        for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, w, p); // GROUND BENDER: opaco, con el terreno
         if (w.run != null) baseThings(g, w);
         for (P p : ps) if (p.kind == CHUNK) {
             g.save(); g.translate(p.x, p.y); g.rotate(p.rot); float z = p.size, k = p.slot % 3 * .2f + .6f;
@@ -753,37 +753,34 @@ public final class Renderer {
         for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(core, k), fire ? 3 : 2f); }
         g.glow(b[2], b[3], (fire ? 26 : 18) * k, alpha(gl, k)); g.glow(x0, y0, 10 * k, alpha(gl, k));
     }
-    /** GROUND BENDER: roca de tierra maciza (como en el dibujo del usuario): caras en tres tonos de café, borde oscuro, grietas y puntos de arena. Se dibuja desde su forma, así se ven los mordiscos de los disparos. */
-    static final int[] EARTH_TONES = {0xFFB07C45, 0xFF8B5A2B, 0xFF64401F};
-    void pillar(Gfx g, World.Pillar p) {
+    /** GROUND BENDER: roca gris con matices (pedido del usuario: sin puntos). Caras en bandas diagonales según la posición en el mundo,
+     *  y el borde solo donde la roca toca el aire: los pilares que se montan uno sobre otro se ven como una sola pieza. */
+    static final int[] EARTH_TONES = {0xFFAEADA8, 0xFF94959A, 0xFF7C7D84, 0xFF65666E};
+    void pillar(Gfx g, World w, World.Pillar p) {
         int top = p.top(), seed = p.kind * 131 + p.x; float sh = p.life < 60 && (p.life / 4) % 2 == 0 ? 1 : 0; // tiembla antes de deshacerse
         float ox = p.x + sh;
-        for (int r = 0; r < p.h; r++) { // por fila, tramos del mismo tono: caras en diagonal, como roca tallada
+        for (int r = 0; r < p.h; r++) {
             int y = top + r, c = 0;
             while (c < p.w) {
                 if (!p.m[r * p.w + c]) { c++; continue; }
-                int tone = face(p, c, r), c0 = c; while (c < p.w && p.m[r * p.w + c] && face(p, c, r) == tone) c++;
+                int tone = face(p.x + c, y), c0 = c; while (c < p.w && p.m[r * p.w + c] && face(p.x + c, y) == tone) c++;
                 g.rect(ox + c0, y, c - c0, 1.6f, EARTH_TONES[tone]); // 1.6: sin rayas entre filas
             }
         }
-        for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { // borde: donde la tierra toca el aire
-            if (!p.m[r * p.w + c]) continue;
-            boolean edge = c == 0 || c == p.w - 1 || r == 0 || !p.m[r * p.w + c - 1] || !p.m[r * p.w + c + 1] || !p.m[(r - 1) * p.w + c];
-            if (edge) g.rect(ox + c, top + r, 1.3f, 1.3f, 0xFF2E1A0C);
-            else if (World.Pillar.jag(seed + r, c) < .045f) g.rect(ox + c, top + r, 1, 1, (c + r) % 2 == 0 ? 0xFFC99A62 : 0xFF4E2E14); // arena
+        for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { // borde: solo donde la roca (de cualquier pilar) toca el aire
+            if (!p.m[r * p.w + c]) continue; int x = p.x + c, y = top + r;
+            if (!rock(w, x - 1, y) || !rock(w, x + 1, y) || !rock(w, x, y - 1) || !rock(w, x, y + 1) && w.t.at(x, y + 1) == 0) g.rect(ox + c, y, 1.3f, 1.3f, 0xFF2C2D33);
         }
-        for (int k = 0; k < 2 + p.kind; k++) { // grietas
+        for (int k = 0; k < 2 + p.kind; k++) { // grietas finas
             int r0 = (int) (p.maxH * (.2f + .6f * World.Pillar.jag(seed, 900 + k))) - (p.maxH - p.h), c0 = (int) (p.w * (.3f + .4f * World.Pillar.jag(seed, 950 + k)));
             int r1 = r0 + 6 + (int) (8 * World.Pillar.jag(seed, 990 + k)), c1 = c0 + (World.Pillar.jag(seed, 970 + k) > .5f ? 4 : -4);
-            if (r0 >= 0 && r1 < p.h && c1 >= 0 && c1 < p.w && p.m[r0 * p.w + c0] && p.m[r1 * p.w + c1]) g.line(ox + c0, top + r0, ox + c1, top + r1, 0xCC3A2212, 1);
+            if (r0 >= 0 && r1 < p.h && c1 >= 0 && c1 < p.w && p.m[r0 * p.w + c0] && p.m[r1 * p.w + c1]) g.line(ox + c0, top + r0, ox + c1, top + r1, 0x99404148, 1);
         }
-        if (p.h < p.maxH) for (int i = 0; i < 4; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(ox - 5 + a * (p.w + 10), p.base - 2 - (p.h + i * 5) % 9, 3, 3, EARTH_TONES[i % 3]); } // tierra que salta al subir
+        if (p.h < p.maxH) for (int i = 0; i < 4; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(ox - 5 + a * (p.w + 10), p.base - 2 - (p.h + i * 5) % 9, 3, 3, EARTH_TONES[i % 4]); } // piedritas que saltan al subir
     }
-    /** Cara de la roca en (c, r): 0 clara, 1 media, 2 oscura, en bandas diagonales. */
-    static int face(World.Pillar p, int c, int r) {
-        float u = (c - r * .55f * p.dir + p.maxH) / 11f; int band = (int) Math.floor(u);
-        int t = (int) (World.Pillar.jag(p.kind * 31 + 5, band) * 3); if (c < 3) t = 0; else if (c >= p.w - 4) t = 2; return t;
-    }
+    static boolean rock(World w, int x, int y) { for (World.Pillar q : w.pillars) if (q.wait == 0 && q.at(x, y)) return true; return false; }
+    /** Cara de la roca en el punto del mundo (x, y): bandas diagonales, cada una con su matiz de gris. */
+    static int face(int x, int y) { int band = (int) Math.floor((x - y * .55f) / 11f); return (int) (World.Pillar.jag(17, band) * 4); }
     /** TSUNAMI: ola que crece de chica a grande con la cresta enroscada hacia adelante. */
     void wave(Gfx g, Shot s) {
         float x = s.x, y = s.y, h = s.waveH(), d = s.vx >= 0 ? 1 : -1, ww = 10 + h * .55f, sw = (float) Math.sin(s.age * .5f) * 1.5f;
