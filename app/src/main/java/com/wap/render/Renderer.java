@@ -166,7 +166,20 @@ public final class Renderer {
                     P p = part(BONE, f.x + r.nextFloat() * 16 - 8, f.y + r.nextFloat() * 30 - 15, (float) Math.cos(a) * v, (float) Math.sin(a) * v - 3, 150, 1, INK); p.slot = k;
                 }
                 booms.add(new float[]{f.x, f.y, 36, 0, 0}); break; }
-            case Fx.BOLT: bolts.add(new float[]{f.x, f.y, f.c, f.d, 10, r.nextInt(1000)}); bolted = 12; break;
+            case Fx.BOLT: bolts.add(new float[]{f.x, f.y, f.c, f.d, 10, r.nextInt(1000), f.b}); bolted = 12;
+                if (f.b == 1) for (int i = 0; i < 10; i++) { P p = part(EMBER, f.c + (r.nextFloat() - .5f) * 12, f.d - 2, (r.nextFloat() - .5f) * 4, -1 - r.nextFloat() * 3, 20 + r.nextInt(10), 1.4f, r.nextBoolean() ? 0xFFFFB03A : 0xFFFF5A10); p.g = .12f; }
+                break;
+            case Fx.WAVE: { // la ola rompe en gotas finas: solo adorno
+                int n = 34 + (int) f.a; float dir = f.b == 0 ? 1 : f.b;
+                for (int i = 0; i < n; i++) { float a = -1.57f + dir * (.3f + r.nextFloat() * 1.1f) * (r.nextFloat() < .2f ? -1 : 1), v = 1.2f + r.nextFloat() * 4.2f;
+                    P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * 20, f.y + (r.nextFloat() - .5f) * f.a * .8f, (float) Math.cos(a) * v, (float) Math.sin(a) * v - 1, 26 + r.nextInt(18), .7f + r.nextFloat() * .9f, r.nextInt(3) == 0 ? 0xFFFFFFFF : r.nextBoolean() ? 0xFFBFE4FF : 0xFF5FA8F0); p.g = .16f; }
+                for (int i = 0; i < 6; i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 24, f.y, dir * r.nextFloat(), -.4f, 22, 2.2f, 0x55DDF0FF); p.g = 0; } // bruma
+                break; }
+            case Fx.CRUMBLE: { // el pilar se deshace en tierra: solo adorno
+                int n = 10 + (int) (f.a * .6f); float hw = Math.max(6, f.b / 2);
+                for (int i = 0; i < n; i++) { P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + (r.nextFloat() - .5f) * f.a, (r.nextFloat() - .5f) * 2.2f, -r.nextFloat() * 1.5f, 30 + r.nextInt(20), 1.2f + r.nextFloat() * 1.6f, r.nextInt(3) == 0 ? 0xFF5A3A22 : r.nextBoolean() ? 0xFF8A5E3A : 0xFFB0835A); p.g = .2f; }
+                for (int i = 0; i < 5; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * hw * 2, f.y + f.a / 2 - 2, (r.nextFloat() - .5f), -.3f, 26, 3, 0x88B09070); p.g = 0; }
+                break; }
             case Fx.ICE: { int n = f.a == 2 ? 26 : f.a == 1 ? 14 : 5; for (int i = 0; i < n; i++) { P p = part(SQUARE, f.x + (r.nextFloat() - .5f) * 30, f.y + (r.nextFloat() - .5f) * 40, (r.nextFloat() - .5f) * (f.a == 2 ? 6 : 2), -r.nextFloat() * (f.a == 2 ? 4 : 1.5f), 30, f.a == 2 ? 2.4f : 1.4f, r.nextBoolean() ? 0xFFE6F6FF : 0xFF9AD8FF); } break; }
             case Fx.BEAM: beams.add(new float[]{f.x, f.y, f.c, f.d, f.b == 1 ? 12 : 3, f.b}); break;
             case Fx.JUMP: for (int i = 0; i < 6; i++) { P p = part(DUST, f.x + r.nextFloat() * 14 - 7, f.y - 1, (r.nextFloat() - .5f) * 2, -.2f, 16, 2.2f, 0x88E2E7EE); p.g = 0; } break;
@@ -317,6 +330,7 @@ public final class Renderer {
                 if (!isWall && start != Integer.MIN_VALUE) { g.rect(start * C, cy * C, (cx - start) * C, C, wall); g.rect(start * C, cy * C, (cx - start) * C, 1, tone(wall, 1.2f, 10)); start = Integer.MIN_VALUE; }
             }
         }
+        if (!run.backs.isEmpty()) for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) { Integer bk = run.backs.get(Base.key(cx, cy)); if (bk != null) backPiece(g, cx * C, cy * C, bk); } // FONDO: detrás de todo
         for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) {
             int[] v = run.cells.get(Base.key(cx, cy)); if (v == null) continue;
             if (v[0] == Base.T_BACK) { backPiece(g, cx * C, cy * C, v[1]); continue; }
@@ -478,6 +492,7 @@ public final class Renderer {
             g.line(b[0], b[1], b[2], b[3], alpha(c, .3f * k), gs ? 9 * k : 5); g.line(b[0], b[1], b[2], b[3], alpha(c, .8f * k), gs ? 4 * k : 2); g.line(b[0], b[1], b[2], b[3], alpha(0xFFFFFFFF, k), gs ? 1.6f * k : .8f);
             g.glow(b[2], b[3], gs ? 14 : 7, alpha(c, k));
         }
+        for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, p);
         for (float[] b : bolts) bolt(g, b);
         for (float[] b : booms) boom(g, b);
         world = w;
@@ -730,9 +745,32 @@ public final class Renderer {
         float k = b[4] / 10f; java.util.Random q = new java.util.Random((long) b[5] + (long) b[4] / 3); // cambia de forma cada pocos cuadros
         float x0 = b[0], y0 = b[1], dx = b[2] - b[0], dy = b[3] - b[1], len = (float) Math.hypot(dx, dy); int n = Math.max(3, (int) (len / 14));
         float[] p = new float[(n + 1) * 2]; for (int i = 0; i <= n; i++) { float t = i / (float) n, off = i == 0 || i == n ? 0 : (q.nextFloat() - .5f) * 16; p[2 * i] = x0 + dx * t - dy / Math.max(1, len) * off; p[2 * i + 1] = y0 + dy * t + dx / Math.max(1, len) * off; }
-        for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(0xFF6FC8FF, .45f * k), 7 * k); }
-        for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(0xFFFFFFFF, k), 2f); }
-        g.glow(b[2], b[3], 18 * k, alpha(0xFFBFE8FF, k)); g.glow(x0, y0, 10 * k, alpha(0xFFBFE8FF, k));
+        boolean fire = b.length > 6 && b[6] == 1; int outer = fire ? 0xFFFF7A1A : 0xFF6FC8FF, core = fire ? 0xFFFFF0B0 : 0xFFFFFFFF, gl = fire ? 0xFFFFB060 : 0xFFBFE8FF;
+        for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(outer, .45f * k), (fire ? 10 : 7) * k); }
+        for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(core, k), fire ? 3 : 2f); }
+        g.glow(b[2], b[3], (fire ? 26 : 18) * k, alpha(gl, k)); g.glow(x0, y0, 10 * k, alpha(gl, k));
+    }
+    /** GROUND BENDER: columna de tierra en capas, con la punta de roca quebrada. */
+    void pillar(Gfx g, World.Pillar p) {
+        float x = p.x, w = p.w, top = p.top(), h = p.h; int seed = p.x * 7 + p.maxH;
+        if (p.life < 60 && (p.life / 4) % 2 == 0) x += 1; // tiembla antes de deshacerse
+        g.rect(x, top + 3, w, h - 3, 0xFF8A5E3A);
+        for (float y = top + 8; y < p.base - 2; y += 9) { g.rect(x + 1, y, w - 2, 2, 0xFF6E4A2C); int o = (int) ((y * 13 + seed) % (w - 6)); g.rect(x + 2 + o, y + 4, 3, 2, 0xFFB0835A); }
+        g.rect(x, top + 3, 3, h - 3, 0xFFA87A50); g.rect(x + w - 3, top + 3, 3, h - 3, 0xFF5A3A22);
+        float[] q = {x, top + 5, x + w * .2f, top + 1, x + w * .38f, top + 4, x + w * .55f, top - 1, x + w * .75f, top + 3, x + w, top + 2, x + w, top + 7, x, top + 7};
+        g.poly(q, 0xFFB0835A, INK, 1);
+        g.line(x, top + 3, x, p.base, INK, 1); g.line(x + w, top + 2, x + w, p.base, INK, 1);
+        if (p.h < p.maxH) for (int i = 0; i < 2; i++) g.rect(x - 3 + (seed + p.h * 5 + i * 17) % (int) (w + 6), p.base - 3, 3, 3, 0xFF8A5E3A); // tierra que salta al subir
+    }
+    /** TSUNAMI: ola que crece de chica a grande con la cresta enroscada hacia adelante. */
+    void wave(Gfx g, Shot s) {
+        float x = s.x, y = s.y, h = s.waveH(), d = s.vx >= 0 ? 1 : -1, ww = 10 + h * .55f, sw = (float) Math.sin(s.age * .5f) * 1.5f;
+        float[] body = {x - d * ww, y, x - d * ww * .55f, y - h * .45f, x - d * ww * .1f, y - h * .85f, x + d * ww * .25f, y - h - sw, x + d * ww * .55f, y - h * .9f, x + d * ww * .6f, y - h * .7f + sw, x + d * ww * .35f, y - h * .72f, x + d * ww * .3f, y - h * .45f, x + d * ww * .5f, y};
+        g.poly(body, 0xEE2F7FD8, 0xFF16407A, 1);
+        g.poly(new float[]{x - d * ww * .5f, y, x - d * ww * .25f, y - h * .5f, x + d * ww * .05f, y - h * .8f, x + d * ww * .1f, y - h * .5f, x + d * ww * .2f, y}, 0xCC5FA8F0, 0, 0);
+        g.line(x - d * ww * .1f, y - h * .85f, x + d * ww * .25f, y - h - sw, 0xFFFFFFFF, 2.2f); g.line(x + d * ww * .25f, y - h - sw, x + d * ww * .58f, y - h * .72f + sw, 0xFFFFFFFF, 2.2f); // espuma de la cresta
+        for (int i = 0; i < 3; i++) g.circle(x + d * ww * (.2f + i * .15f), y - h * (.95f - i * .08f) + sw, 1.6f, 0xFFFFFFFF, 0, 0);
+        g.rect(x - ww - 4, y - 1, ww * 2 + 8, 2, 0x55BFE4FF);
     }
     /** TORNADO GUN: embudo gris oscuro en franjas, quebrado en zigzag, con aros blancos que giran, polvo y chispas moradas. */
     void tornado(Gfx g, Shot s) {
@@ -887,6 +925,7 @@ public final class Renderer {
                 g.poly(new float[]{s.x - bw * .2f, s.y, s.x + sw * .3f, s.y - h * .35f, s.x + bw * .2f, s.y}, 0xFFFFF6C0, 0, 0); break; }
             case Wpn.ICE: { float k = s.life > 0 && w.fuse > 0 ? s.life / (float) w.fuse : 1; g.circle(s.x, s.y, 1.2f + (1 - k) * 2.2f, alpha(0xFFE6F6FF, .9f * Math.min(1, k * 2)), 0, 0); break; }
             case Wpn.TORNADO: tornado(g, s); break;
+            case Wpn.WAVE: wave(g, s); break;
             case Wpn.FIREBALL: g.circle(s.x, s.y, 4.5f, 0xFFFF6A10, 0, 0); g.circle(s.x - 1, s.y - 1, 2.6f, 0xFFFFD23A, 0, 0); break;
             case Wpn.DIRT: case Wpn.LEMON: case Wpn.PLASMA: case Wpn.ORB: case Wpn.BUBBLE: break; // pura luz (la burbuja se dibuja aparte, delante)
             case Wpn.NUKE: g.save(); g.translate(s.x, s.y); g.rotate(a); g.poly(new float[]{-8,-3.4f, 5,-3.4f, 9,0, 5,3.4f, -8,3.4f}, 0xFFFFD020, 0, 0); g.poly(new float[]{-8,-3.4f, 5,-3.4f, 7,-1.6f, -8,-1.6f}, 0xFFFFF09A, 0, 0); g.circle(-1, .8f, 1.8f, 0xFF8A5A10, 0, 0); g.restore(); break;

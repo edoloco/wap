@@ -552,6 +552,8 @@ public final class App {
             case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : Audio.SHOT); break; }
             case Fx.ARMOR: au.play(Audio.ARMOR); break;
             case Fx.BOLT: au.play(Audio.BLAST); break;
+            case Fx.WAVE: au.play(Audio.WATER); break;
+            case Fx.CRUMBLE: au.play(Audio.BOOM); break;
             case Fx.ICE: au.play(f.a == 2 ? Audio.BOOM : Audio.PICK); break;
             case Fx.HIT: au.play(Audio.HURT); if ((online ? (netDev & 4) != 0 : devMode && devDmg) && dmgNums.size() < 40) dmgNums.add(new float[]{f.x, f.y, f.a, 0}); break;
             case Fx.STOMP: case Fx.SLAM: au.play(Audio.BOOM); break;

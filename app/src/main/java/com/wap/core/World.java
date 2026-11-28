@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 30;
+    public static final int RULES = 31;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -13,6 +13,14 @@ public final class World {
     /** Equipo ganador al terminar (-1 si nadie). winner es un robot de ese equipo. */
     public int winnerTeam = -1;
     public final ArrayList<Shot> shots = new ArrayList<>(); public final ArrayList<Bonus> bonus = new ArrayList<>(); public final ArrayList<Prop> props = new ArrayList<>();
+    /** GROUND BENDER: pilares de tierra (choca como pieza KINETIC; el Renderer los dibuja). */
+    public final ArrayList<Pillar> pillars = new ArrayList<>();
+    public static final class Pillar {
+        public final int x, w, maxH, base, owner; public int h, wait, life = PILLAR_LIFE; final float dmg, knock; final int dir;
+        Pillar(int x, int base, int w, int maxH, int wait, int owner, float dmg, float knock, int dir) { this.x = x; this.base = base; this.w = w; this.maxH = maxH; this.wait = wait; this.owner = owner; this.dmg = dmg; this.knock = knock; this.dir = dir; }
+        public int top() { return base - h; }
+    }
+    public static final int PILLAR_LIFE = 420, PILLAR_RISE = 4;
     public final ArrayList<Fx> fx = new ArrayList<>(); public Fx lastFx;
     public boolean finished; public int winner = -1;
 
@@ -245,6 +253,53 @@ public final class World {
         r.beamT = 3; r.beamX = cx; r.beamY = cy;
     }
     /** ELECTRIC THUNDER: relámpago de largo alcance (unos 330 px) que se corta en el terreno; al primero que toca lo aturde y le quita vida. */
+    /** THUNDERBOLT: dos rayos caen al lado del que lo lanza (adelante y atrás) y luego dos más lejos. */
+    public void thunderbolt(Wpn w, int owner, float x, float y, int facing) {
+        int[][] at = {{42, 0}, {-42, 0}, {118, 20}, {-118, 20}}; // {distancia, espera}
+        for (int[] a : at) { Shot s = spawn(w, owner, x + a[0] * facing, y - 40, 0, 0); if (s != null) s.wait = a[1]; }
+    }
+    /** Un rayo de fuego que cae del cielo hasta el suelo en x: daña y aturdece un momento a quien esté en la columna, y estalla con fuego abajo. */
+    public void strike(Shot s) {
+        Wpn w = s.w; int x = (int) s.x, top = Math.max(0, (int) s.y - 240), y = (int) s.y - 40;
+        if (run != null) { int ri = run.roomAt(x, s.y); if (ri >= 0) top = Math.max(top, run.rooms.get(ri)[1]); } // en las bases, desde el techo de la habitación
+        while (y > top && !t.solid(x, y - 1)) y--; int y0 = y; // desde el techo (o bien arriba)
+        y = Math.max(y, (int) s.y - 40); while (y < t.H - 1 && y < s.y + 260 && !t.solid(x, y + 1)) y++;
+        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); }
+        if (run != null) for (int k = y0; k < y; k += 8) if (run.boltFoe(this, x, k, w.dmg)) break;
+        explode(x, y, 14, w.dmg * .5f, 6, 1.2f, s.owner);
+        Fx f = fx(Fx.BOLT, x, y0, 0, s.owner); f.c = x; f.d = y; f.b = 1; // b = 1: rayo de fuego
+        fx(Fx.FLASH, x, y, 1, s.owner);
+    }
+    /** GROUND BENDER: tres pilares de tierra (chico, mediano y grande) que se levantan uno tras otro hacia adelante. */
+    public void bend(Wpn w, int owner, float x, float y, int facing) {
+        int[][] p = {{38, 18, 30, 0}, {76, 22, 50, 8}, {122, 28, 74, 16}}; // {distancia, ancho, alto, espera}
+        for (int[] q : p) {
+            int cx = (int) x + q[0] * facing, gy = (int) y - 30, n = 0; while (n < 160 && !t.solid(cx, gy + 1)) { gy++; n++; } if (n >= 160) continue;
+            while (t.solid(cx, gy) && gy > y - 60) gy--; // la superficie
+            pillars.add(new Pillar(cx - q[1] / 2, gy + 1, q[1], q[2], q[3], owner, w.dmg, w.knock, facing));
+        }
+        fx(Fx.SLAM, x + facing * 30, y, 1, owner);
+    }
+    void stepPillars() {
+        for (int i = 0; i < pillars.size(); i++) {
+            Pillar p = pillars.get(i);
+            if (p.wait > 0) { p.wait--; continue; }
+            if (p.h < p.maxH) { // sube: el que está encima o lo toca sale lanzado y se daña
+                int nh = Math.min(p.maxH, p.h + PILLAR_RISE);
+                for (int y = p.base - nh; y < p.base - p.h; y++) for (int x = p.x; x < p.x + p.w; x++) if (t.at(x, y) == 0 || t.at(x, y) == Terrain.DEBRIS || t.at(x, y) == Terrain.DECOR) t.set(x, y, Terrain.KINETIC);
+                p.h = nh; int top = p.top();
+                for (Robot r : robots) if (r.alive() && r.px + Robot.HW > p.x && r.px - Robot.HW < p.x + p.w && r.py > top - 3 && r.py - r.h < p.base) {
+                    r.py = top; if (r.id != p.owner && r.thrownT == 0) { r.launch(this, p.dir, p.owner, p.dmg); r.vy = -9; } else if (r.id == p.owner) r.vy = Math.min(r.vy, -4); }
+                if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.x + f.hw > p.x && f.x - f.hw < p.x + p.w && f.y > top - 3 && f.top() < p.base) { f.y = top; run.launchFoe(this, f, p.dir, p.dmg); }
+                if (p.h == p.maxH) fx(Fx.SLAM, p.x + p.w / 2f, p.base, 0, p.owner);
+                continue;
+            }
+            if (--p.life > 0) continue;
+            for (int y = p.top(); y < p.base; y++) for (int x = p.x; x < p.x + p.w; x++) if (t.at(x, y) == Terrain.KINETIC) t.set(x, y, 0); // se deshace en tierra (solo adorno)
+            fx(Fx.CRUMBLE, p.x + p.w / 2f, p.base - p.h / 2f, p.h, -1).b = p.w;
+            pillars.remove(i--);
+        }
+    }
     public void bolt(Wpn w, int owner, float x, float y, float dx, float dy) {
         float cx = x, cy = y;
         for (int i = 0; i < 110; i++) {
@@ -287,6 +342,7 @@ public final class World {
             int n = Integer.bitCount(bonusKinds & 7), pick = rng.i(n), kind = 0; for (int k = 0; k < 3; k++) if ((bonusKinds & 1 << k) != 0 && pick-- == 0) { kind = k; break; }
             int[] p = freeSpot(null); Bonus b = new Bonus(); b.x = p[0]; b.y = p[1] - 30; b.kind = kind; bonus.add(b);
         }
+        if (!pillars.isEmpty()) stepPillars();
         if (run != null) run.post(this);
         moveProps();
         if (tick % 20 == 0) support();
@@ -313,6 +369,7 @@ public final class World {
         for (Prop p : props) h = h * 31 + Float.floatToIntBits(p.hp) + p.x * 17 + p.y * 3;
         for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy);
         if (run != null) h = h * 31 + run.hash();
+        for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x;
         return h;
     }
 }

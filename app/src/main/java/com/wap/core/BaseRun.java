@@ -32,7 +32,7 @@ public final class BaseRun implements Terrain.PageSource {
 
     BaseRun(Base b, boolean online) { base = b; this.online = online; }
     /** Piezas fijas por cuadro del mapa: {material de la base, color}. Escarcha de FREEZEE FLOW por cuadro. */
-    public final java.util.HashMap<Long, int[]> cells = new java.util.HashMap<>(); public final java.util.HashSet<Long> frost = new java.util.HashSet<>();
+    public final java.util.HashMap<Long, int[]> cells = new java.util.HashMap<>(); public final java.util.HashMap<Long, Integer> backs = new java.util.HashMap<>(); public final java.util.HashSet<Long> frost = new java.util.HashSet<>(); // backs: FONDO, por cuadro del mapa
     World world;
     /** Madera de la base: se rompe por cuadro (cada uno aguanta WOOD_HP) y suelta astillas de su color. */
     public static final int WOOD_HP = 30; final java.util.HashMap<Long, Integer> woodHp = new java.util.HashMap<>();
@@ -71,6 +71,7 @@ public final class BaseRun implements Terrain.PageSource {
         for (Kin k : kin) if (k.on) box(page, x0, y0, k.x(), k.y(), C, C, Terrain.KINETIC, true);
         for (int[] d : doors) box(page, x0, y0, d[0], d[1], d[2], d[3], Terrain.STEEL, false);
         if (split != null) box(page, x0, y0, split[0], split[1], split[2], split[3], Terrain.KINETIC, true);
+        if (world != null) for (World.Pillar p : world.pillars) if (p.h > 0 && p.wait == 0) box(page, x0, y0, p.x, p.top(), p.w, p.h, Terrain.KINETIC, true);
     }
     static void box(byte[] page, int x0, int y0, int x, int y, int w, int h, byte k, boolean onlyAir) {
         final int S = Terrain.PS;
@@ -271,6 +272,9 @@ public final class BaseRun implements Terrain.PageSource {
     }
     // ---------- Efectos de las armas sobre los enemigos (los mismos que sobre los jugadores)
     static float heavy(Foe f) { return f.type == BOSS ? .2f : 1; }
+    public void hurtAt(World g, Foe f, float dmg) { hurt(g, f, dmg); }
+    public void pushFoe(Foe f, int dir, float k) { push(f, dir, k); }
+    public void launchFoe(World g, Foe f, int dir, float dmg) { launch(g, f, dir, dmg, 8); }
     /** Al jefe los efectos de las armas le hacen efecto al segundo golpe (un golpe = un contacto; los toques seguidos cuentan como uno). */
     static boolean effect(World g, Foe f) {
         if (f.type != BOSS) return true;

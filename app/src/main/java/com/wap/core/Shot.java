@@ -18,6 +18,8 @@ public final class Shot {
         if (w.pillar) { pillarMove(g); return; }
         if (w.bubble) { bubbleMove(g); return; }
         if (w.tornado) { tornadoMove(g); return; }
+        if (w.strike) { if (wait == 0) { g.strike(this); dead = true; } return; }
+        if (w.wave) { waveMove(g); return; }
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas
         if (w.accel != 0) { float s = (float) StrictMath.hypot(vx, vy); if (s > .01f && s < 14) { vx += vx / s * w.accel; vy += vy / s * w.accel; } }
@@ -205,6 +207,27 @@ public final class Shot {
             r.launch(g, g.rng.i(2) == 0 ? -1 : 1, owner, w.dmg); r.vx *= g.rng.r(.5f, 1.3f); r.vy = -g.rng.r(6, 11); }
         if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
     }
+    /** TSUNAMI: ola que corre pegada al suelo, crece de chica a grande y rompe (al final o al tocar a alguien): ahí golpea. */
+    public static final int WAVE_GROW = 50;
+    public float waveH() { return 8 + 36 * Math.min(1, age / (float) WAVE_GROW); }
+    private void waveMove(World g) {
+        int dir = vx >= 0 ? 1 : -1; float nx = x + vx; boolean wall = false;
+        if (g.t.solid((int) nx + dir * 6, (int) y - 4)) { int up = 0; while (up <= 10 && g.t.solid((int) nx + dir * 6, (int) y - 4 - up)) up++; if (up > 10) wall = true; else y -= up; }
+        if (!wall) x = nx;
+        if (!g.t.solid((int) x, (int) y + 1)) { vy = Math.min(6, vy + .35f); y += vy; while (g.t.solid((int) x, (int) y)) { y--; vy = 0; } } else { vy = 0; while (g.t.solid((int) x, (int) y)) y--; }
+        float h = waveH(); boolean touch = false;
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < 14 && r.py > y - h && r.py - r.h < y) touch = true;
+        if (g.run != null && age > 6) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < 14 + f.hw && f.y > y - h && f.top() < y) touch = true;
+        if (wall || touch || life <= 1 || age >= w.fuse) { breakWave(g, dir, h); return; }
+        if (age % 4 == 0) g.fx(Fx.SPLASH, x - dir * 6, y - 2, 0, 0);
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    void breakWave(World g, int dir, float h) {
+        dead = true; float x0 = x - 12, x1 = x + dir * 34; if (x1 < x0) { float t = x0; x0 = x1; x1 = t; }
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && r.px > x0 - 8 && r.px < x1 + 8 && r.py > y - h - 10 && r.py - r.h < y + 4) { r.damage(g, w.dmg, dir * w.knock, -2.5f, owner, x, y - h / 2); r.vx += dir * 3; }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.x > x0 - 8 && f.x < x1 + 8 && f.y > y - h - 10 && f.top() < y + 4) { g.run.hurtAt(g, f, w.dmg); g.run.pushFoe(f, dir, w.knock); }
+        g.fx(Fx.WAVE, x + dir * 10, y - h * .6f, h, owner).b = dir; // rompe en gotas finas (solo adorno) y suena a agua
+    }
     /** La burbuja revienta y suelta a quien tenía. */
     public void pop(World g) {
         dead = true; g.fx(Fx.LASSO, x, y, 0, held < 0 ? owner : held);
@@ -214,6 +237,10 @@ public final class Shot {
         dead = true;
         if (w.addDirt > 0) { g.t.addDirt((int) x, (int) y, w.addDirt); g.fx(Fx.CHIPS, x, y, 16, 0); return; }
         if (w.radius > 0) g.explode(x, y, w.radius, w.dmg, w.dig, w.knock, owner, w.boomStyle);
+        if (w.rain) { // MISILE RAIN: si estalla subiendo o en el techo, suelta misiles chicos que caen (sigue siendo lluvia aunque no haya espacio)
+            if (vy < 1) for (int i = 0; i < w.nSplinter; i++) g.spawn(w.splinter, owner, x + (i - 1) * 6, y + 6, g.rng.r(-1.2f, 1.2f) + vx * .2f, g.rng.r(.5f, 1.5f));
+            return;
+        }
         if (w.splinter != null && w.nSplinter > 0) for (int i = 0; i < w.nSplinter; i++) {
             float a = g.rng.r(0, 6.283f), v = w.splinter.speed * g.rng.r(.5f, 1.1f);
             g.spawn(w.splinter, owner, x, y - 2, (float) StrictMath.cos(a) * v, (float) StrictMath.sin(a) * v - 1);

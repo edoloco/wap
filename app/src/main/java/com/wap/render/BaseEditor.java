@@ -52,7 +52,8 @@ final class BaseEditor {
         switch (tool) {
             case PIECE: if (MATS[mat] == Base.T_PC) { b.putTile(cx, cy, Base.T_PC, 0, 0); for (int[] d : new int[][]{{1, 0}, {0, 1}, {1, 1}}) b.erase(cx + d[0], cy + d[1]); }
                 else b.putTile(cx, cy, MATS[mat], COLORS[color], move); break;
-            case ERASE: b.erase(cx, cy); break;
+            case ERASE: { Integer th = b.things.get(Base.key(cx, cy)); boolean front = b.tiles.containsKey(Base.key(cx, cy)) || th != null && th != Base.START;
+                if (MATS[mat] == Base.T_BACK || !front) b.eraseBack(cx, cy); if (front && MATS[mat] != Base.T_BACK) b.erase(cx, cy); break; } // con FONDO elegido, BORRAR borra solo el fondo
             case ENEMY: b.putThing(cx, cy, ENEMIES[enemy]); break;
             case PRIZE: b.putThing(cx, cy, PRIZES[prize]); break;
             case START: b.putThing(cx, cy, Base.START); break;
@@ -130,13 +131,15 @@ final class BaseEditor {
             g.rect(x, y, w, h, tint);
             if (cs >= 4) { for (int i = 1; i < Base.RW; i++) g.rect(x + i * cs, y, 1, h, line); for (int j = 1; j < Base.RH; j++) g.rect(x, y + j * cs, w, 1, line); }
         }
+        boolean backMode = tool == PIECE && MATS[mat] == Base.T_BACK; // pintando FONDO: lo de delante queda transparente (solo su contorno) y se ve el fondo
+        drawBacks(g, W, H, cs, backMode);
         for (java.util.Map.Entry<Long, int[]> e : b.tiles.entrySet()) {
             float x = ux(Base.kx(e.getKey()) * Base.CELL), y = uy(Base.ky(e.getKey()) * Base.CELL); if (x > W || y > H || x + 2 * cs < 0 || y + 2 * cs < 0) continue;
-            tile(g, x, y, cs, e.getValue());
+            if (backMode) { float s2 = e.getValue()[0] == Base.T_PC ? cs * 2 : cs; g.rect(x, y, s2, s2, 0x30FFFFFF); frame(g, x + .5f, y + .5f, s2 - 1, s2 - 1, 0x99FFFFFF); } else tile(g, x, y, cs, e.getValue());
         }
         for (java.util.Map.Entry<Long, Integer> e : b.things.entrySet()) {
             float x = ux(Base.kx(e.getKey()) * Base.CELL), y = uy(Base.ky(e.getKey()) * Base.CELL); if (x > W || y > H || x + cs < 0 || y + cs < 0) continue;
-            thing(g, x, y, cs, e.getValue());
+            if (backMode) { g.rect(x + cs * .3f, y + cs * .3f, cs * .4f, cs * .4f, 0x66FFFFFF); } else thing(g, x, y, cs, e.getValue());
         }
         for (int[] r : b.rooms) { // bordes: la del jefe en rojo, la elegida en dorado
             float x = ux(r[0] * Base.ROOM_PX), y = uy(r[1] * Base.ROOM_PY), w = Base.ROOM_PX * zoom, h = Base.ROOM_PY * zoom; boolean sel = r == selRoom && tool == ROOM;
@@ -151,6 +154,13 @@ final class BaseEditor {
         }
         if (app.padSeen) { float x = ux(curX * Base.CELL), y = uy(curY * Base.CELL); frame(g, x - 1, y - 1, cs + 2, cs + 2, App.RED); frame(g, x, y, cs, cs, App.CREAM); }
         bars(g, W, H);
+    }
+    void drawBacks(Gfx g, float W, float H, float cs, boolean editing) {
+        for (java.util.Map.Entry<Long, Integer> e : b.backs.entrySet()) {
+            float x = ux(Base.kx(e.getKey()) * Base.CELL), y = uy(Base.ky(e.getKey()) * Base.CELL); if (x > W || y > H || x + cs < 0 || y + cs < 0) continue;
+            int c = Renderer.tone(e.getValue() | 0xFF000000, .55f, 0); g.rect(x, y, cs, cs, editing ? (c & 0xFFFFFF) | 0xC8000000 : c);
+            if (cs >= 8) g.line(x, y + cs, x + cs, y, 0x33FFFFFF, 1);
+        }
     }
     static void frame(Gfx g, float x, float y, float w, float h, int c) { g.rect(x, y, w, 1, c); g.rect(x, y + h - 1, w, 1, c); g.rect(x, y, 1, h, c); g.rect(x + w - 1, y, 1, h, c); }
     static int matColor(int mat, int color) {

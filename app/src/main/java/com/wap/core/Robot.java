@@ -170,6 +170,8 @@ public final class Robot {
             else if (w.trap) { float[] tv = TRAP_V[trapAim]; g.spawn(w, id, mx, my, facing * tv[0] + vx * .3f, tv[1]); }
             else if (w.beam) g.beam(w, id, mx, my, dx, dy);
             else if (w.bolt) g.bolt(w, id, mx, my, dx, dy);
+            else if (w.strike) { if (i == 0) g.thunderbolt(w, id, px, py, facing); }
+            else if (w.bender) { if (i == 0) g.bend(w, id, px, py, facing); }
             else if (w.rain) { Shot sh = g.spawn(w, id, mx, my - 4, facing * (.8f + i * .42f + g.rng.r(0, .3f)), -g.rng.r(9.5f, 11)); if (sh != null) sh.wait = i * w.stagger; } // lluvia: suben y caen en arco, cada uno más lejos
             else { Shot sh = g.spawn(w, id, mx, my, dx * v + (w.grav > .1f ? vx * .4f : 0), dy * v); if (sh != null) sh.wait = i * w.stagger; }
         }

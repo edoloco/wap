@@ -1,7 +1,7 @@
 package com.wap.core;
 /** Definición de un arma: cargador, tiempo de recarga y comportamiento del proyectil, al estilo de la tabla de armas de Liero. */
 public final class Wpn {
-    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28;
+    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28, WAVE = 29;
     /** name: identificador (no cambia; con él se guardan las armas elegidas). label: nombre que se muestra. */
     public String name, desc = "", label;
     /** Arma original de la que viene (para las creadas en armas.txt; decide, por ejemplo, el sonido). */
@@ -22,6 +22,8 @@ public final class Wpn {
     public boolean bubble;
     /** FREEZEE FLOW (brisa helada), ELECTRIC THUNDER (relámpago) y TORNADO GUN (tornado que corre por el piso). */
     public boolean ice, bolt, tornado, rain;
+    /** THUNDERBOLT (rayos que caen del cielo alrededor), TSUNAMI (ola que crece y rompe) y GROUND BENDER (pilares de tierra). */
+    public boolean strike, wave, bender;
     public int tint; public float size = 1; public boolean light = true; public Art[] art;
     /** Dibujo animado: cuadros que se turnan (art es el primero), ticks por cuadro y si se mece al flotar. */
     public Art[][] frames; public int artRate = 6; public boolean artBob;
@@ -30,7 +32,7 @@ public final class Wpn {
     public static final class Art { public float[][] polys; public int fill, stroke; public float sw; public boolean eo; }
     /** Nombres de los aspectos para armas.txt, en el orden de las constantes BULLET..MISSILE. */
     public static final String[] LOOKS = {"BALA", "COHETE", "GRANADA", "MINA", "FUEGO", "PUAS", "TIERRA", "ORBE", "NUKE", "CHISPA", "CAPSULAS", "LIMON", "PLASMA",
-        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO"};
+        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO", "OLA"};
     public static final int MAX_ART_POINTS = 600;
     public int charge, clip = 1, delay = 20, reload = 100, parts = 1, fuse = 0, look = BULLET;
     public float spread, speed = 10, grav, bounce, drag = 1, accel, dmg, knock = 1, recoil, lob, jitter;
@@ -70,6 +72,7 @@ public final class Wpn {
         Wpn hop = sub("");
         Wpn flame = sub("llama").shot(1, 0, 0).phys(0, 0, 1).hit(5, 0, .6f).fuse(48).look(PILLAR); flame.pillar = true; flame.impact = false;
         Wpn missile = sub("misil").shot(1, 0, 8.5f).boom(8, 7, 6, 1).look(MISSILE); missile.impact = true;
+        Wpn mini = sub("minimisil").shot(1, 0, 1.5f).phys(.2f, 0, 1).boom(9, 6, 6, 1).look(MISSILE); mini.impact = true; mini.size = .6f; mini.smoke = true; // MISILE RAIN: los que sueltan al estallar arriba
         ALL = new Wpn[] {
             new Wpn("PLASMA GUN", "Ráfaga de disparos de energía").mag(30, 9, 90).shot(1, 0, 9.5f).hit(5, 4, .5f).look(LEMON),
             new Wpn("CANNON PUNCH", "Guante que sale volando y lanza al rival").mag(1, 20, 80).shot(1, 0, 7.5f).hit(4, 0, 0).fuse(48).look(GLOVE),
@@ -110,6 +113,9 @@ public final class Wpn {
             new Wpn("ELECTRIC THUNDER", "Relámpago de largo alcance: aturde un momento y quita vida").mag(1, 30, 110).shot(1, 0, 0).hit(12, 0, 1).look(BULLET),
             new Wpn("TORNADO GUN", "Mini tornado que corre por el piso y lanza por los aires a quien toca").mag(2, 40, 160).shot(1, 0, 3.2f).phys(0, 0, 1).hit(6, 0, 0).fuse(300).look(TORNADO),
             new Wpn("MISILE RAIN", "Suelta 10 misiles hacia arriba que caen en arco como lluvia").mag(1, 40, 280).shot(10, 0, 10).phys(.22f, 0, 1).boom(18, 14, 16, 1.8f).look(MISSILE),
+            new Wpn("THUNDERBOLT", "Caen dos rayos de fuego al lado tuyo, y luego dos más lejos").mag(1, 40, 200).shot(1, 0, 0).hit(16, 0, 1.5f).look(BULLET),
+            new Wpn("TSUNAMI", "Ola que corre por el suelo, crece y rompe golpeando con agua").mag(1, 40, 180).shot(1, 0, 3.4f).phys(0, 0, 1).hit(18, 0, 3).fuse(80).look(WAVE),
+            new Wpn("GROUND BENDER", "Levanta tres pilares de tierra que lanzan a quien tocan").mag(1, 40, 220).shot(1, 0, 0).hit(12, 0, 2).look(BULLET),
             new Wpn("FLAME TOWER", "Bola de fuego que cae y levanta llamas por todo el suelo").mag(2, 40, 170).shot(1, 2, 6).phys(.2f, 0, 1).hit(8, 0, 1).look(FIREBALL).lob(14),
         };
         for (Wpn w : ALL) {
@@ -124,7 +130,10 @@ public final class Wpn {
             if (w.name.equals("MINE") || w.name.equals("TRAP")) { w.sticky = true; w.trigger = 28; }
             if (w.name.equals("FREEZEE FLOW")) w.ice = true;
             if (w.name.equals("ELECTRIC THUNDER")) w.bolt = true;
-            if (w.name.equals("MISILE RAIN")) { w.rain = true; w.stagger = 4; w.smoke = true; w.impact = true; }
+            if (w.name.equals("MISILE RAIN")) { w.rain = true; w.stagger = 4; w.smoke = true; w.impact = true; w.splinter = mini; w.nSplinter = 3; }
+            if (w.name.equals("THUNDERBOLT")) { w.strike = true; w.element = E_FIRE; }
+            if (w.name.equals("TSUNAMI")) { w.wave = true; w.impact = false; w.element = E_WATER; }
+            if (w.name.equals("GROUND BENDER")) { w.bender = true; w.element = E_EARTH; }
             if (w.name.equals("TORNADO GUN")) { w.tornado = true; w.impact = false; }
             if (w.name.equals("BOOBLE SEAL")) { w.bubble = true; w.impact = false; }
             if (w.name.equals("FLAME TOWER")) { w.tower = flame; w.trail = true; w.impact = true; }

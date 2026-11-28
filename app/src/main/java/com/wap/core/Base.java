@@ -11,7 +11,7 @@ import java.util.Map;
  * Lo que no es habitación es pared, salvo bajo una habitación sin otra debajo: ahí hay precipicio.
  */
 public final class Base {
-    public static final int MAGIC = 0x57415042, VERSION = 1; // "WAPB"
+    public static final int MAGIC = 0x57415042, VERSION = 2; // "WAPB"
     public static final int CELL = 32, RW = 16, RH = 9, ROOM_PX = RW * CELL, ROOM_PY = RH * CELL, MAX_ROOMS = 40;
     /** Materiales de las piezas (los del editor de niveles, sin fondo ni sobre). */
     public static final int T_EARTH = 1, T_WOOD = 2, T_PANEL = 3, T_STEEL = 4, T_CRATE = 5, T_METAL = 6, T_STONE = 7, T_PC = 8, T_BACK = 9, TILE_KINDS = 10; // T_BACK: fondo (decoración detrás, no choca)
@@ -30,6 +30,10 @@ public final class Base {
     public final HashMap<Long, int[]> tiles = new HashMap<>();
     /** Enemigos, premios e inicio por cuadro. */
     public final HashMap<Long, Integer> things = new HashMap<>();
+    /** FONDO: capa aparte, detrás de todo (no choca). Un cuadro puede tener fondo y además una pieza delante. Valor: color. */
+    public final HashMap<Long, Integer> backs = new HashMap<>();
+    public void putBack(int cx, int cy, int color) { if (roomOfCell(cx, cy) != null) backs.put(key(cx, cy), color); }
+    public void eraseBack(int cx, int cy) { backs.remove(key(cx, cy)); }
 
     public static long key(int cx, int cy) { return (long) cx << 32 | cy & 0xFFFFFFFFL; }
     public static int kx(long k) { return (int) (k >> 32); }
@@ -57,6 +61,7 @@ public final class Base {
         rooms.remove(r);
         if (!connected()) { rooms.add(r); return false; }
         tiles.keySet().removeIf(k -> Math.floorDiv(kx(k), RW) == rx && Math.floorDiv(ky(k), RH) == ry);
+        backs.keySet().removeIf(k -> Math.floorDiv(kx(k), RW) == rx && Math.floorDiv(ky(k), RH) == ry);
         boolean hadStart = startCell() == null;
         things.keySet().removeIf(k -> Math.floorDiv(kx(k), RW) == rx && Math.floorDiv(ky(k), RH) == ry);
         if (startCell() == null && !hadStart) { int[] f = rooms.get(0); things.put(key(f[0] * RW + 2, f[1] * RH + RH - 2), START); }
@@ -99,12 +104,14 @@ public final class Base {
         things.put(key(cx, cy), what); tiles.remove(key(cx, cy));
     }
     public void putTile(int cx, int cy, int mat, int color, int move) {
+        if (mat == T_BACK) { putBack(cx, cy, color); return; } // el fondo va en su capa: no borra lo que hay delante
         if (roomOfCell(cx, cy) == null) return;
         Integer th = things.get(key(cx, cy)); if (th != null && th == START) return; // no tapar el inicio
         things.remove(key(cx, cy)); tiles.put(key(cx, cy), new int[]{mat, color, movable(mat) ? move : M_NONE});
     }
     public void erase(int cx, int cy) { tiles.remove(key(cx, cy)); Integer th = things.get(key(cx, cy)); if (th != null && th != START) things.remove(key(cx, cy)); }
 
+    static int darker(int c) { return 0xFF000000 | (c >> 16 & 255) * 55 / 100 << 16 | (c >> 8 & 255) * 55 / 100 << 8 | (c & 255) * 55 / 100; }
     /** Miniatura para las listas: las habitaciones con sus piezas, ajustadas al cuadro. */
     public int[] snapshot(int w, int h) {
         int[] out = new int[w * h]; int bgc = bg == 1 ? 0xFF8EC9F0 : bg == 2 ? 0xFF7FD0F5 : bg == 3 ? 0xFF2B3A66 : 0xFFC7D2E0;
@@ -116,7 +123,7 @@ public final class Base {
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             int cx = (int) Math.floor((x - ox) / k) + minX * RW, cy = (int) Math.floor((y - oy) / k) + minY * RH;
             int[] room = roomOfCell(cx, cy); if (room == null || x < ox || y < oy) continue;
-            int c = room[2] == 1 ? 0xFFE8A0A0 : bgc; int[] t = tiles.get(key(cx, cy));
+            int c = room[2] == 1 ? 0xFFE8A0A0 : bgc; Integer bk = backs.get(key(cx, cy)); if (bk != null) c = darker(bk); int[] t = tiles.get(key(cx, cy));
             if (t != null) c = t[0] == T_PANEL ? 0xFF8214FF : t[0] == T_STEEL ? 0xFF3A3F55 : t[0] >= T_CRATE ? 0xFFCB8C3C : t[1] | 0xFF000000;
             Integer th = things.get(key(cx, cy)); if (th != null) c = th == START ? 0xFF3DDC97 : th < P_CAPSULE ? 0xFFE8323C : 0xFFFFC83D;
             out[y * w + x] = c;
@@ -133,6 +140,8 @@ public final class Base {
             o.writeInt(tk.size()); for (long k : tk) { int[] v = tiles.get(k); o.writeShort(kx(k)); o.writeShort(ky(k)); o.writeByte(v[0]); o.writeInt(v[1]); o.writeByte(v[2]); }
             ArrayList<Long> hk = new ArrayList<>(things.keySet()); java.util.Collections.sort(hk);
             o.writeInt(hk.size()); for (long k : hk) { o.writeShort(kx(k)); o.writeShort(ky(k)); o.writeByte(things.get(k)); }
+            ArrayList<Long> bk = new ArrayList<>(backs.keySet()); java.util.Collections.sort(bk);
+            o.writeInt(bk.size()); for (long k : bk) { o.writeShort(kx(k)); o.writeShort(ky(k)); o.writeInt(backs.get(k)); }
             o.close(); return b.toByteArray();
         } catch (IOException e) { throw new RuntimeException(e); }
     }
@@ -149,6 +158,8 @@ public final class Base {
         for (int k = 0; k < nt; k++) { int x = i.readShort(), y = i.readShort(); b.tiles.put(key(x, y), new int[]{i.readUnsignedByte(), i.readInt(), i.readUnsignedByte()}); }
         int nh = i.readInt(); if (nh < 0 || nh > n * RW * RH) throw new IOException("base inválida");
         for (int k = 0; k < nh; k++) { int x = i.readShort(), y = i.readShort(); b.things.put(key(x, y), i.readUnsignedByte()); }
+        if (v >= 2) { int nb = i.readInt(); if (nb < 0 || nb > n * RW * RH) throw new IOException("base inválida"); for (int k = 0; k < nb; k++) { int x = i.readShort(), y = i.readShort(); b.backs.put(key(x, y), i.readInt()); } }
+        b.tiles.entrySet().removeIf(e -> { if (e.getValue()[0] != T_BACK) return false; b.backs.put(e.getKey(), e.getValue()[1]); return true; }); // bases de la versión 65: el fondo estaba mezclado con las piezas
         if (b.rooms.isEmpty()) b.rooms.add(new int[]{0, 0, 0});
         return b;
     }
@@ -193,6 +204,12 @@ public final class Base {
             if (mirror && home[2] == 1 && ((baseLeft() ? Math.floorMod(cx, RW) >= RW / 2 : Math.floorMod(cx, RW) < RW / 2) || what == START)) continue;
             run.thing(what, ox + cx * CELL + CELL / 2f, oy + cy * CELL + CELL, false);
             if (mirror && bossRoom() != null && (home[0] != bossRoom()[0] || home[2] == 1)) run.thing(what, ox + mirrorX(cx) * CELL + CELL / 2f, oy + cy * CELL + CELL, true);
+        }
+        for (Map.Entry<Long, Integer> e : backs.entrySet()) {
+            int cx = kx(e.getKey()), cy = ky(e.getKey()); int[] home = roomOfCell(cx, cy); if (home == null) continue;
+            if (mirror && home[2] == 1 && (baseLeft() ? Math.floorMod(cx, RW) >= RW / 2 : Math.floorMod(cx, RW) < RW / 2)) continue;
+            run.backs.put(key((ox + cx * CELL) / CELL, (oy + cy * CELL) / CELL), e.getValue() | 0xFF000000);
+            if (mirror && bossRoom() != null && (home[0] != bossRoom()[0] || home[2] == 1)) run.backs.put(key((ox + mirrorX(cx) * CELL) / CELL, (oy + cy * CELL) / CELL), e.getValue() | 0xFF000000);
         }
         t.frostSink = (x, y) -> { run.frost.add(key(x / CELL, y / CELL)); return 0; };
         return t;

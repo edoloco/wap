@@ -633,5 +633,45 @@ public class Sim {
         // pantalla de armas en tres tamaños
         for(int[] r:new int[][]{{1280,720},{2048,1536},{2400,1080}}){App q=new App(store,mute);q.seed(3);q.go(App.ARMS);BufferedImage im=new BufferedImage(r[0],r[1],BufferedImage.TYPE_INT_RGB);q.overflow=0;q.draw(new J(im));ImageIO.write(im,"png",new File(out,"29_armas_"+r[0]+".png"));check(q.overflow==0,"pantalla de armas "+r[0]+"x"+r[1]+" sin textos fuera");}
     }
-    public static void main(String[] a)throws Exception{efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
+
+    static void shotPng(World w,float cx,float cy,String out,String name)throws Exception{Renderer rd=new Renderer();rd.reset(w);rd.consume(w,false);rd.freeCam=true;rd.camX=cx;rd.camY=cy;BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g=new J(im);rd.drawWorld(g,w,0);rd.drawWorld(g,w,0);ImageIO.write(im,"png",new File(out,name));}
+    static void armasElementos(String out)throws Exception{
+        // FONDO: capa detrás, no pisa las piezas
+        Base bs=Base.empty("FONDOS");bs.putTile(5,5,Base.T_STEEL,0,0);bs.putTile(5,5,Base.T_BACK,0xFF406080,0);bs.putTile(6,5,Base.T_BACK,0xFF406080,0);
+        check(bs.tiles.get(Base.key(5,5))!=null&&bs.tiles.get(Base.key(5,5))[0]==Base.T_STEEL&&bs.backs.containsKey(Base.key(5,5)),"FONDO no sobreescribe el acero: conviven en el mismo cuadro");
+        Base b2=Base.load(bs.save());check(b2.backs.size()==2&&b2.tiles.get(Base.key(5,5))[0]==Base.T_STEEL,"FONDO se guarda aparte de las piezas");
+        {App q=new App(store,mute);q.seed(5);q.openBaseEditor(Base.empty("FONDO"));q.baseEdTool(0,3,0);for(int x=2;x<14;x++)q.baseEdApply(x*32+3,5*32+3);q.baseEdTool(0,8,0);for(int x=4;x<12;x++)for(int y=2;y<8;y++)q.baseEdApply(x*32+3,y*32+3);
+            Base eb=q.baseEdBase();check(eb.tiles.get(Base.key(10,5))!=null&&eb.tiles.get(Base.key(10,5))[0]==Base.T_STEEL&&eb.backs.containsKey(Base.key(10,5)),"editor: pintar FONDO sobre una pieza la deja y pone el fondo detrás");
+            BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);q.draw(new J(im));ImageIO.write(im,"png",new File(out,"39_editor_fondo.png"));
+            q.baseEdTool(1,8,0);q.baseEdApply(10*32+3,5*32+3);check(eb.tiles.get(Base.key(10,5))!=null&&!eb.backs.containsKey(Base.key(10,5)),"con FONDO elegido, BORRAR borra solo el fondo");}
+        // MISILE RAIN con techo bajo: los misiles estallan y sueltan minimisiles que caen
+        World w=flat();Robot a=w.robots[0],b=w.robots[1];for(int y=520;y<540;y++)for(int x=300;x<900;x++)w.t.m[y*1800+x]=1;b.px=a.px+900;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("MISILE RAIN")];a.ammo[3]=1;
+        Wpn mini=Wpn.ALL[Wpn.index("MISILE RAIN")].splinter;int minis=0;boolean falling=false;boolean pic=false;
+        for(int i=0;i<200;i++){w.step(new int[]{i<2?Input.A:0,0});int n=0;for(Shot sh:w.shots)if(sh.w==mini){n++;if(sh.vy>.5f&&sh.y>545)falling=true;}minis=Math.max(minis,n);if(!pic&&n>4){pic=true;shotPng(w,a.px+40,a.py-100,out,"40_misile_techo.png");}}
+        check(minis>=6&&falling,"MISILE RAIN bajo techo: sueltan minimisiles que caen como lluvia ("+minis+")");
+        // THUNDERBOLT: dos rayos al lado, luego dos más lejos
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+42;a.facing=1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("THUNDERBOLT")];a.ammo[3]=1;float h0=b.hp;float ah=a.hp;
+        java.util.ArrayList<Float> bx=new java.util.ArrayList<>();java.util.ArrayList<Integer> bt=new java.util.ArrayList<>();
+        for(int i=0;i<50;i++){w.step(new int[]{i<2?Input.A:0,0});int nb=bx.size();for(Fx f:w.fx)if(f.type==Fx.BOLT){bx.add(f.c);bt.add(i);}if(nb<4&&bx.size()==4)shotPng(w,a.px,a.py-110,out,"41_thunderbolt.png");w.fx.clear();}
+        boolean front=false,back=false,farF=false,farB=false;for(float x:bx){float d=x-a.px;if(d>30&&d<60)front=true;if(d<-30&&d>-60)back=true;if(d>100)farF=true;if(d<-100)farB=true;}
+        check(bx.size()==4&&front&&back&&farF&&farB,"THUNDERBOLT: 4 rayos, adelante y atrás, cerca y lejos ("+bx+")");
+        check(bt.size()==4&&bt.get(3)-bt.get(0)>=12,"los dos lejanos caen después");check(b.hp<h0&&a.hp==ah,"el rayo daña al rival y no a quien lo lanza");
+        check(Wpn.ALL[Wpn.index("THUNDERBOLT")].element==Wpn.E_FIRE,"THUNDERBOLT es de fuego");
+        // TSUNAMI: crece, rompe golpeando, gotas solo adorno
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+260;a.facing=1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("TSUNAMI")];a.ammo[3]=1;h0=b.hp;float hMin=1e9f,hMax=0;boolean broke=false;
+        for(int i=0;i<120;i++){w.step(new int[]{i<2?Input.A:0,0});for(Shot sh:w.shots)if(sh.w.wave){hMin=Math.min(hMin,sh.waveH());hMax=Math.max(hMax,sh.waveH());if(sh.age==40)shotPng(w,sh.x,sh.y-100,out,"42_tsunami.png");}for(Fx f:w.fx)if(f.type==Fx.WAVE){broke=true;}w.fx.clear();}
+        check(hMax>hMin*3,"TSUNAMI crece de chica a grande ("+(int)hMin+"→"+(int)hMax+")");check(broke&&b.hp<h0,"rompe y golpea al rival ("+h0+"→"+b.hp+")");check(Wpn.ALL[Wpn.index("TSUNAMI")].element==Wpn.E_WATER,"TSUNAMI es de agua");
+        // GROUND BENDER: pilares que lanzan al subir, inofensivos ya armados y se deshacen a los 7 s
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+76;a.facing=1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("GROUND BENDER")];a.ammo[3]=1;h0=b.hp;boolean launched=false;
+        for(int i=0;i<40;i++){w.step(new int[]{i<2?Input.A:0,0});launched|=b.thrownT>0;}
+        check(w.pillars.size()==3,"GROUND BENDER: tres pilares ("+w.pillars.size()+")");
+        int[] hs=new int[3];for(int i=0;i<3;i++)hs[i]=w.pillars.get(i).maxH;check(hs[0]<hs[1]&&hs[1]<hs[2],"chico, mediano y grande");check(launched&&b.hp<h0,"al subir lanza y daña al que toca");
+        World.Pillar big=w.pillars.get(2);check(w.t.solid(big.x+big.w/2,big.top()+2),"el pilar choca (es sólido)");
+        shotPng(w,a.px+60,a.py-100,out,"43_ground_bender.png");
+        for(int i=0;i<200;i++)w.step(new int[2]);b.px=big.x+big.w/2;b.py=big.top();b.vx=b.vy=0;b.invuln=0;b.thrownT=0;float hb=b.hp;for(int i=0;i<40;i++)w.step(new int[2]);check(b.hp==hb&&b.thrownT==0,"ya armado no hace daño");
+        boolean crumble=false;for(int i=0;i<300&&!w.pillars.isEmpty();i++){w.step(new int[2]);for(Fx f:w.fx)if(f.type==Fx.CRUMBLE)crumble=true;w.fx.clear();}
+        int kin=0;for(int y=400;y<600;y++)for(int x=400;x<800;x++)if(w.t.at(x,y)==Terrain.KINETIC)kin++;check(w.pillars.isEmpty()&&crumble&&kin==0,"se deshacen en tierra a los ~7 s");
+        check(Wpn.ALL[Wpn.index("GROUND BENDER")].element==Wpn.E_EARTH,"GROUND BENDER es de tierra");
+    }
+    public static void main(String[] a)throws Exception{armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }
