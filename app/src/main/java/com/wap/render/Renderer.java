@@ -319,9 +319,12 @@ public final class Renderer {
         return 0xFF000000 | r << 16 | gg << 8 | bb;
     }
     /** Bases: paredes (lo que no es habitación), piezas fijas de la grilla, escarcha y puertas del jefe; solo lo que se ve. */
-    void baseCells(Gfx g, World w, float x0, float y0) {
+    void baseCells(Gfx g, World w, float x0, float y0, boolean back) {
         BaseRun run = w.run; final int C = Base.CELL; int wall = run.wallColor();
         int cx0 = (int) Math.floor(x0 / C), cy0 = (int) Math.floor(y0 / C), cx1 = (int) ((x0 + vw) / C), cy1 = (int) ((y0 + vh) / C);
+        if (back) { // FONDO: detrás de los disparos y de todo
+            if (!run.backs.isEmpty()) for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) { Integer bk = run.backs.get(Base.key(cx, cy)); if (bk != null) backPiece(g, cx * C, cy * C, bk); }
+            return; }
         for (int cy = cy0; cy <= cy1; cy++) { // paredes, en tiras por fila
             int start = Integer.MIN_VALUE;
             for (int cx = cx0; cx <= cx1 + 1; cx++) {
@@ -330,7 +333,6 @@ public final class Renderer {
                 if (!isWall && start != Integer.MIN_VALUE) { g.rect(start * C, cy * C, (cx - start) * C, C, wall); g.rect(start * C, cy * C, (cx - start) * C, 1, tone(wall, 1.2f, 10)); start = Integer.MIN_VALUE; }
             }
         }
-        if (!run.backs.isEmpty()) for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) { Integer bk = run.backs.get(Base.key(cx, cy)); if (bk != null) backPiece(g, cx * C, cy * C, bk); } // FONDO: detrás de todo
         for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) {
             int[] v = run.cells.get(Base.key(cx, cy)); if (v == null) continue;
             if (v[0] == Base.T_BACK) { backPiece(g, cx * C, cy * C, v[1]); continue; }
@@ -438,8 +440,9 @@ public final class Renderer {
             }
         layerPass(g, t, false, x0, y0); // fondo: detrás de todo
         for (Bonus b : w.bonus) crate(g, b.x, b.y, b.kind);
+        if (cells) baseCells(g, w, x0, y0, true); // bases: paredes y FONDO, detrás de los disparos
         for (Shot s : w.shots) look(g, s, false);
-        if (cells) baseCells(g, w, x0, y0);
+        if (cells) baseCells(g, w, x0, y0, false);
         else for (int ty = Math.max(0, (int) (y0 / S)); ty <= Math.min(T.TH - 1, (int) ((y0 + vh) / S)); ty++)
             for (int tx = Math.max(0, (int) (x0 / S)); tx <= Math.min(T.TW - 1, (int) ((x0 + vw) / S)); tx++) {
                 int id = ty * T.TW + tx; boolean d = fresh[id];
@@ -750,18 +753,25 @@ public final class Renderer {
         for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(core, k), fire ? 3 : 2f); }
         g.glow(b[2], b[3], (fire ? 26 : 18) * k, alpha(gl, k)); g.glow(x0, y0, 10 * k, alpha(gl, k));
     }
-    /** GROUND BENDER: columna de tierra en capas, con la punta de roca quebrada. */
+    /** GROUND BENDER: columna de tierra café, de bordes irregulares, con terrones y grumos. */
     void pillar(Gfx g, World.Pillar p) {
-        float x = p.x, w = p.w, top = p.top(), h = p.h; int seed = p.x * 7 + p.maxH;
+        float x = p.x, w = p.w, top = p.top(), base = p.base; int seed = p.x * 7 + p.maxH;
         if (p.life < 60 && (p.life / 4) % 2 == 0) x += 1; // tiembla antes de deshacerse
-        g.rect(x, top + 3, w, h - 3, 0xFF8A5E3A);
-        for (float y = top + 8; y < p.base - 2; y += 9) { g.rect(x + 1, y, w - 2, 2, 0xFF6E4A2C); int o = (int) ((y * 13 + seed) % (w - 6)); g.rect(x + 2 + o, y + 4, 3, 2, 0xFFB0835A); }
-        g.rect(x, top + 3, 3, h - 3, 0xFFA87A50); g.rect(x + w - 3, top + 3, 3, h - 3, 0xFF5A3A22);
-        float[] q = {x, top + 5, x + w * .2f, top + 1, x + w * .38f, top + 4, x + w * .55f, top - 1, x + w * .75f, top + 3, x + w, top + 2, x + w, top + 7, x, top + 7};
-        g.poly(q, 0xFFB0835A, INK, 1);
-        g.line(x, top + 3, x, p.base, INK, 1); g.line(x + w, top + 2, x + w, p.base, INK, 1);
-        if (p.h < p.maxH) for (int i = 0; i < 2; i++) g.rect(x - 3 + (seed + p.h * 5 + i * 17) % (int) (w + 6), p.base - 3, 3, 3, 0xFF8A5E3A); // tierra que salta al subir
+        int n = Math.max(2, (int) Math.ceil(p.h / 6f)); float[] q = new float[(n + 1) * 4 + 10]; int k = 0;
+        for (int i = 0; i <= n; i++) { float y = base - Math.min(p.h, i * 6f); q[k++] = x - 2 + jag(seed, i) * 4; q[k++] = y; } // borde izquierdo, de abajo hacia arriba
+        float[] tip = {.15f, -3, .35f, 1, .55f, -5, .78f, 0, .92f, -2}; // la punta, quebrada
+        for (int i = 0; i < tip.length; i += 2) { q[k++] = x + w * tip[i]; q[k++] = top + tip[i + 1] * Math.min(1, p.h / 20f) + jag(seed, 50 + i) * 2; }
+        for (int i = n; i >= 0; i--) { float y = base - Math.min(p.h, i * 6f); q[k++] = x + w - 2 + jag(seed, 100 + i) * 4; q[k++] = y; } // borde derecho, de arriba hacia abajo
+        g.poly(java.util.Arrays.copyOf(q, k), 0xFF7A4E2A, INK, 1.2f);
+        for (int i = 0; i < p.h / 7; i++) { // terrones oscuros y grumos claros
+            float yy = base - 4 - i * 7 - jag(seed, 300 + i) * 4, xx = x + 3 + jag(seed, 400 + i) * (w - 9), sz = 2 + jag(seed, 500 + i) * 3;
+            if (yy < top + 4) break;
+            g.circle(xx, yy, sz, 0xFF5C3A1E, 0, 0); g.rect(x + 3 + jag(seed, 600 + i) * (w - 7), yy - 3, 2, 2, 0xFFA9784A);
+        }
+        g.line(x + 2, base - 1, x + 2, top + 4, 0x55C8955E, 2); // luz en el costado
+        if (p.h < p.maxH) for (int i = 0; i < 3; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(x - 4 + a * (w + 8), base - 2 - (p.h + i * 5) % 8, 3, 3, 0xFF7A4E2A); } // tierra que salta al subir
     }
+    static float jag(int a, int b) { int h = a * 73856093 ^ b * 19349663; h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15; return (h & 0xFFFF) / 65535f; }
     /** TSUNAMI: ola que crece de chica a grande con la cresta enroscada hacia adelante. */
     void wave(Gfx g, Shot s) {
         float x = s.x, y = s.y, h = s.waveH(), d = s.vx >= 0 ? 1 : -1, ww = 10 + h * .55f, sw = (float) Math.sin(s.age * .5f) * 1.5f;

@@ -644,6 +644,9 @@ public class Sim {
             Base eb=q.baseEdBase();check(eb.tiles.get(Base.key(10,5))!=null&&eb.tiles.get(Base.key(10,5))[0]==Base.T_STEEL&&eb.backs.containsKey(Base.key(10,5)),"editor: pintar FONDO sobre una pieza la deja y pone el fondo detrás");
             BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);q.draw(new J(im));ImageIO.write(im,"png",new File(out,"39_editor_fondo.png"));
             q.baseEdTool(1,8,0);q.baseEdApply(10*32+3,5*32+3);check(eb.tiles.get(Base.key(10,5))!=null&&!eb.backs.containsKey(Base.key(10,5)),"con FONDO elegido, BORRAR borra solo el fondo");}
+        {App q=new App(store,mute);q.seed(5);q.openBaseEditor(Base.empty("FONDO"));q.baseEdTool(0,8,0);for(int x=0;x<16;x++)for(int y=0;y<8;y++)q.baseEdApply(x*32+3,y*32+3);q.baseEdTest();q.tickN(30);World bw=q.world();Robot r0=bw.robots[0];
+            for(String n:new String[]{"FLAMER","BAZOOKA","GRENADE","PLASMA GUN","MINIGUN"}){int ix=Wpn.index(n);if(ix>=0)bw.spawn(Wpn.ALL[ix],0,r0.px+40+bw.shots.size()*30,r0.py-30,1,0);}
+            for(Shot sh:bw.shots)sh.vx=0;BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);q.draw(new J(im));ImageIO.write(im,"png",new File(out,"44_disparos_sobre_fondo.png"));}
         // MISILE RAIN con techo bajo: los misiles estallan y sueltan minimisiles que caen
         World w=flat();Robot a=w.robots[0],b=w.robots[1];for(int y=520;y<540;y++)for(int x=300;x<900;x++)w.t.m[y*1800+x]=1;b.px=a.px+900;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("MISILE RAIN")];a.ammo[3]=1;
         Wpn mini=Wpn.ALL[Wpn.index("MISILE RAIN")].splinter;int minis=0;boolean falling=false;boolean pic=false;
