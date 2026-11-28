@@ -71,7 +71,8 @@ public final class BaseRun implements Terrain.PageSource {
         for (Kin k : kin) if (k.on) box(page, x0, y0, k.x(), k.y(), C, C, Terrain.KINETIC, true);
         for (int[] d : doors) box(page, x0, y0, d[0], d[1], d[2], d[3], Terrain.STEEL, false);
         if (split != null) box(page, x0, y0, split[0], split[1], split[2], split[3], Terrain.KINETIC, true);
-        if (world != null) for (World.Pillar p : world.pillars) if (p.h > 0 && p.wait == 0) box(page, x0, y0, p.x, p.top(), p.w, p.h, Terrain.KINETIC, true);
+        if (world != null) for (World.Pillar p : world.pillars) if (p.h > 0 && p.wait == 0) { final int PS2 = Terrain.PS; // la forma del pilar
+            for (int qy = Math.max(p.top(), y0); qy < Math.min(p.base, y0 + PS2); qy++) for (int qx = Math.max(p.x, x0); qx < Math.min(p.x + p.w, x0 + PS2); qx++) if (p.at(qx, qy)) { int q = (qy - y0) * PS2 + qx - x0; if (page[q] == 0) page[q] = Terrain.KINETIC; } }
     }
     static void box(byte[] page, int x0, int y0, int x, int y, int w, int h, byte k, boolean onlyAir) {
         final int S = Terrain.PS;

@@ -65,6 +65,7 @@ public final class Shot {
                 }
                 if (w.radius > 0 || w.addDirt > 0 || w.splinter != null) { x = ox; y = oy; explode(g); return; }
                 if (w.dig > 0) g.t.carve((int) x, (int) y, w.dig);
+                if (!g.pillars.isEmpty()) g.carvePillars((int) x, (int) y, Math.max(3, w.dig));
                 if (w.look == Wpn.BULLET) g.fx(Fx.CHIPS, x, y, 4, 0);
                 dead = true; return;
             }

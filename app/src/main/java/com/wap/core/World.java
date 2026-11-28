@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 31;
+    public static final int RULES = 32;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -16,9 +16,27 @@ public final class World {
     /** GROUND BENDER: pilares de tierra (choca como pieza KINETIC; el Renderer los dibuja). */
     public final ArrayList<Pillar> pillars = new ArrayList<>();
     public static final class Pillar {
-        public final int x, w, maxH, base, owner; public int h, wait, life = PILLAR_LIFE; final float dmg, knock; final int dir;
-        Pillar(int x, int base, int w, int maxH, int wait, int owner, float dmg, float knock, int dir) { this.x = x; this.base = base; this.w = w; this.maxH = maxH; this.wait = wait; this.owner = owner; this.dmg = dmg; this.knock = knock; this.dir = dir; }
+        public final int x, w, maxH, base, owner, kind, dir; public int h, wait, life = PILLAR_LIFE, solid; final float dmg, knock;
+        /** Forma del pilar, w × maxH; la fila 0 es la punta. Al subir se ve la parte de arriba (h filas). Los disparos la van rompiendo como tierra. */
+        public final boolean[] m;
+        Pillar(int x, int base, int w, int maxH, int wait, int owner, float dmg, float knock, int dir, int kind) {
+            this.x = x; this.base = base; this.w = w; this.maxH = maxH; this.wait = wait; this.owner = owner; this.dmg = dmg; this.knock = knock; this.dir = dir; this.kind = kind;
+            m = new boolean[w * maxH]; int seed = kind * 131 + 7;
+            for (int r = 0; r < maxH; r++) {
+                float t = r / (float) (maxH - 1), l, rr; // t: 0 en la punta, 1 en el suelo
+                if (kind == 0) { float hw = w * .5f * (.5f + .5f * Math.min(1, t * 2.4f)); l = w * .5f - hw; rr = w * .5f + hw; } // roca chica, ancha y quebrada
+                else if (kind == 1) { l = 1 + (1 - t) * w * .42f; rr = w - 1 - (1 - t) * w * .08f; } // roca inclinada
+                else { float c = w * .5f + (float) StrictMath.sin(t * 3.6f + .6f) * w * .16f, hw = w * (.16f + .34f * (float) StrictMath.pow(t, .7)); l = c - hw; rr = c + hw; } // aguja alta y ondulada
+                float jl = (jag(seed, r / 5) - .5f) * 2.4f, jr = (jag(seed + 9, r / 5) - .5f) * 2.4f;
+                if (r < 5) { float k = (5 - r) * (kind == 2 ? 1.1f : 1.6f); if (jag(seed + 3, r) > .5f) l += k; else rr -= k; } // punta rota, dispareja
+                for (int c = 0; c < w; c++) if (c >= l + jl && c < rr + jr) { m[r * w + (dir < 0 ? w - 1 - c : c)] = true; solid++; }
+            }
+        }
         public int top() { return base - h; }
+        public boolean at(int px, int py) { int c = px - x, r = py - (base - h); return c >= 0 && c < w && r >= 0 && r < h && m[r * w + c]; }
+        /** Primer píxel de tierra de la columna px (o -1). */
+        public int surface(int px) { for (int py = base - h; py < base; py++) if (at(px, py)) return py; return -1; }
+        public static float jag(int a, int b) { int q = a * 73856093 ^ b * 19349663; q ^= q >>> 13; q *= 0x5bd1e995; q ^= q >>> 15; return (q & 0xFFFF) / 65535f; }
     }
     public static final int PILLAR_LIFE = 420, PILLAR_RISE = 4;
     public final ArrayList<Fx> fx = new ArrayList<>(); public Fx lastFx;
@@ -130,6 +148,7 @@ public final class World {
     public void explode(float x, float y, int r, float dmg, int dig, float knock, int owner, int style) {
         for (int i = 0; i < shots.size(); i++) { Shot d = shots.get(i); if (d.w.drone && !d.dead && StrictMath.hypot(d.x - x, d.y - y) < r + 6) d.explode(this); } // la explosión alcanza a los drones
         if (dig > 0) t.carve((int) x, (int) y, dig);
+        if (!pillars.isEmpty()) carvePillars((int) x, (int) y, Math.max(dig, r / 2));
         fx(Fx.EXPLODE, x, y, r, owner).b = style;
         blastWood(x, y, Math.max(r, dig), Math.max(dmg, 8));
         if (run != null && owner >= 0) run.blast(this, x, y, r, dmg);
@@ -272,32 +291,47 @@ public final class World {
     }
     /** GROUND BENDER: tres pilares de tierra (chico, mediano y grande) que se levantan uno tras otro hacia adelante. */
     public void bend(Wpn w, int owner, float x, float y, int facing) {
-        int[][] p = {{38, 18, 30, 0}, {76, 22, 50, 8}, {122, 28, 74, 16}}; // {distancia, ancho, alto, espera}
+        int[][] p = {{40, 30, 28, 0}, {80, 30, 48, 8}, {126, 30, 80, 16}}; // {distancia, ancho, alto, espera}
         for (int[] q : p) {
             int cx = (int) x + q[0] * facing, gy = (int) y - 30, n = 0; while (n < 160 && !t.solid(cx, gy + 1)) { gy++; n++; } if (n >= 160) continue;
             while (t.solid(cx, gy) && gy > y - 60) gy--; // la superficie
-            pillars.add(new Pillar(cx - q[1] / 2, gy + 1, q[1], q[2], q[3], owner, w.dmg, w.knock, facing));
+            pillars.add(new Pillar(cx - q[1] / 2, gy + 1, q[1], q[2], q[3], owner, w.dmg, w.knock, facing, pillars.size() % 3));
         }
         fx(Fx.SLAM, x + facing * 30, y, 1, owner);
+    }
+    void paintPillar(Pillar p, boolean on) {
+        for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { if (!p.m[r * p.w + c]) continue; int px = p.x + c, py = p.base - p.h + r, k = t.at(px, py);
+            if (on) { if (k == 0 || k == Terrain.DEBRIS || k == Terrain.DECOR) t.set(px, py, Terrain.KINETIC); } else if (k == Terrain.KINETIC) t.set(px, py, 0); }
     }
     void stepPillars() {
         for (int i = 0; i < pillars.size(); i++) {
             Pillar p = pillars.get(i);
             if (p.wait > 0) { p.wait--; continue; }
-            if (p.h < p.maxH) { // sube: el que está encima o lo toca sale lanzado y se daña
-                int nh = Math.min(p.maxH, p.h + PILLAR_RISE);
-                for (int y = p.base - nh; y < p.base - p.h; y++) for (int x = p.x; x < p.x + p.w; x++) if (t.at(x, y) == 0 || t.at(x, y) == Terrain.DEBRIS || t.at(x, y) == Terrain.DECOR) t.set(x, y, Terrain.KINETIC);
-                p.h = nh; int top = p.top();
-                for (Robot r : robots) if (r.alive() && r.px + Robot.HW > p.x && r.px - Robot.HW < p.x + p.w && r.py > top - 3 && r.py - r.h < p.base) {
-                    r.py = top; if (r.id != p.owner && r.thrownT == 0) { r.launch(this, p.dir, p.owner, p.dmg); r.vy = -9; } else if (r.id == p.owner) r.vy = Math.min(r.vy, -4); }
-                if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.x + f.hw > p.x && f.x - f.hw < p.x + p.w && f.y > top - 3 && f.top() < p.base) { f.y = top; run.launchFoe(this, f, p.dir, p.dmg); }
+            if (p.h < p.maxH) { // sube: el que toca sale lanzado y se daña
+                paintPillar(p, false); p.h = Math.min(p.maxH, p.h + PILLAR_RISE); paintPillar(p, true);
+                for (Robot r : robots) { if (!r.alive()) continue; int s = -1; for (int c = r.px - Robot.HW + 2; c <= r.px + Robot.HW - 2; c++) { int q = p.surface(c); if (q >= 0 && (s < 0 || q < s)) s = q; }
+                    if (s < 0 || r.py <= s - 3 || r.py - r.h >= p.base) continue;
+                    r.py = s; if (r.id != p.owner && r.thrownT == 0) { r.launch(this, p.dir, p.owner, p.dmg); r.vy = -9; } else if (r.id == p.owner) r.vy = Math.min(r.vy, -4); }
+                if (run != null) for (BaseRun.Foe f : run.foes) { if (!f.alive) continue; int s = p.surface((int) f.x); if (s >= 0 && f.y > s - 3 && f.top() < p.base) { f.y = s; run.launchFoe(this, f, p.dir, p.dmg); } }
                 if (p.h == p.maxH) fx(Fx.SLAM, p.x + p.w / 2f, p.base, 0, p.owner);
                 continue;
             }
-            if (--p.life > 0) continue;
-            for (int y = p.top(); y < p.base; y++) for (int x = p.x; x < p.x + p.w; x++) if (t.at(x, y) == Terrain.KINETIC) t.set(x, y, 0); // se deshace en tierra (solo adorno)
+            if (--p.life > 0 && p.solid > p.m.length / 12) continue;
+            paintPillar(p, false); // se deshace en tierra (solo adorno)
             fx(Fx.CRUMBLE, p.x + p.w / 2f, p.base - p.h / 2f, p.h, -1).b = p.w;
             pillars.remove(i--);
+        }
+    }
+    /** Un disparo o explosión que cava: los pilares de tierra se rompen como tierra. */
+    public void carvePillars(int cx, int cy, int rad) {
+        for (Pillar p : pillars) {
+            if (p.wait > 0 || cx + rad < p.x || cx - rad >= p.x + p.w || cy + rad < p.top() || cy - rad >= p.base) continue;
+            int n = 0;
+            for (int py = cy - rad; py <= cy + rad; py++) for (int px = cx - rad; px <= cx + rad; px++) {
+                if ((px - cx) * (px - cx) + (py - cy) * (py - cy) > rad * rad || !p.at(px, py)) continue;
+                p.m[(py - p.top()) * p.w + px - p.x] = false; p.solid--; n++; if (t.at(px, py) == Terrain.KINETIC) t.set(px, py, 0);
+            }
+            if (n > 0) fx(Fx.CRUMBLE, cx, cy, Math.min(24, rad * 2), -1).b = Math.min(24, rad * 2);
         }
     }
     public void bolt(Wpn w, int owner, float x, float y, float dx, float dy) {
@@ -324,8 +358,8 @@ public final class World {
             if (t.solid((int) cx, (int) cy)) {
                 if (t.at((int) cx, (int) cy) == 2) break;
                 if (Terrain.isProp(t.at((int) cx, (int) cy)) || t.at((int) cx, (int) cy) == Terrain.WOOD) { hitProp(cx, cy, w.dmg, dx, dy); break; }
-                if (w.pierce) { if (i % 4 == 0) t.carve((int) cx, (int) cy, w.dig); }
-                else { t.carve((int) cx, (int) cy, w.dig); fx(Fx.CHIPS, cx, cy, 2, 0); break; }
+                if (w.pierce) { if (i % 4 == 0) { t.carve((int) cx, (int) cy, w.dig); if (!pillars.isEmpty()) carvePillars((int) cx, (int) cy, Math.max(2, w.dig)); } }
+                else { t.carve((int) cx, (int) cy, w.dig); if (!pillars.isEmpty()) carvePillars((int) cx, (int) cy, Math.max(2, w.dig)); fx(Fx.CHIPS, cx, cy, 2, 0); break; }
             }
         }
         Fx f = fx(Fx.BEAM, x, y, 0, owner); f.c = cx; f.d = cy; f.b = w.pierce ? 1 : 0;
@@ -369,7 +403,7 @@ public final class World {
         for (Prop p : props) h = h * 31 + Float.floatToIntBits(p.hp) + p.x * 17 + p.y * 3;
         for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy);
         if (run != null) h = h * 31 + run.hash();
-        for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x;
+        for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x + 17 * p.solid;
         return h;
     }
 }

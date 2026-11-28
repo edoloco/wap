@@ -669,9 +669,12 @@ public class Sim {
         for(int i=0;i<40;i++){w.step(new int[]{i<2?Input.A:0,0});launched|=b.thrownT>0;}
         check(w.pillars.size()==3,"GROUND BENDER: tres pilares ("+w.pillars.size()+")");
         int[] hs=new int[3];for(int i=0;i<3;i++)hs[i]=w.pillars.get(i).maxH;check(hs[0]<hs[1]&&hs[1]<hs[2],"chico, mediano y grande");check(launched&&b.hp<h0,"al subir lanza y daña al que toca");
-        World.Pillar big=w.pillars.get(2);check(w.t.solid(big.x+big.w/2,big.top()+2),"el pilar choca (es sólido)");
+        World.Pillar big=w.pillars.get(2);int bxc=big.x+big.w/2,sy=big.surface(bxc);int mis=0,on=0;for(int y=big.top();y<big.base;y++)for(int x=big.x;x<big.x+big.w;x++){if(big.at(x,y)){on++;if(!w.t.solid(x,y))mis++;}}check(sy>=0&&on>500&&mis==0,"el pilar choca (es sólido) "+on+"/"+mis);
         shotPng(w,a.px+60,a.py-100,out,"43_ground_bender.png");
-        for(int i=0;i<200;i++)w.step(new int[2]);b.px=big.x+big.w/2;b.py=big.top();b.vx=b.vy=0;b.invuln=0;b.thrownT=0;float hb=b.hp;for(int i=0;i<40;i++)w.step(new int[2]);check(b.hp==hb&&b.thrownT==0,"ya armado no hace daño");
+        for(int i=0;i<200;i++)w.step(new int[2]);b.px=bxc;b.py=big.surface(bxc);b.vx=b.vy=0;b.invuln=0;b.thrownT=0;float hb=b.hp;for(int i=0;i<40;i++)w.step(new int[2]);check(b.hp==hb&&b.thrownT==0,"ya armado no hace daño");
+        {World.Pillar mid=w.pillars.get(1);int s0=mid.solid;Shot bz=w.spawn(Wpn.ALL[Wpn.index("BAZOOKA")],0,mid.x-30,mid.base-40,4,0);for(int i=0;i<20&&!bz.dead;i++)w.step(new int[2]);
+            check(mid.solid<s0-20,"un disparo rompe el pilar como tierra ("+s0+"→"+mid.solid+") "+bz.x+","+bz.y+" "+bz.dead+" mid "+mid.x+","+mid.top()+".."+mid.base);shotPng(w,a.px+60,a.py-100,out,"43b_pilar_roto.png");
+            int s1=big.solid;for(int i=0;i<6;i++){Shot sh=w.spawn(Wpn.ALL[Wpn.index("SHOTGUN")],0,big.x-40,big.base-30-i*8,6,0);for(int k=0;k<15&&!sh.dead;k++)w.step(new int[2]);}check(big.solid<s1,"las balas también le sacan tierra");}
         boolean crumble=false;for(int i=0;i<300&&!w.pillars.isEmpty();i++){w.step(new int[2]);for(Fx f:w.fx)if(f.type==Fx.CRUMBLE)crumble=true;w.fx.clear();}
         int kin=0;for(int y=400;y<600;y++)for(int x=400;x<800;x++)if(w.t.at(x,y)==Terrain.KINETIC)kin++;check(w.pillars.isEmpty()&&crumble&&kin==0,"se deshacen en tierra a los ~7 s");
         check(Wpn.ALL[Wpn.index("GROUND BENDER")].element==Wpn.E_EARTH,"GROUND BENDER es de tierra");

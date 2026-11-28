@@ -450,6 +450,7 @@ public final class Renderer {
                 g.tile(id, px, S, d, tx * S, ty * S);
             }
         for (Prop p : w.props) if (!p.gone && p.x < x0 + vw && p.x + p.w > x0 && p.y < y0 + vh && p.y + p.h > y0) { prop(g, p); damage(g, p); }
+        for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, p); // GROUND BENDER: opaco, con el terreno
         if (w.run != null) baseThings(g, w);
         for (P p : ps) if (p.kind == CHUNK) {
             g.save(); g.translate(p.x, p.y); g.rotate(p.rot); float z = p.size, k = p.slot % 3 * .2f + .6f;
@@ -495,7 +496,6 @@ public final class Renderer {
             g.line(b[0], b[1], b[2], b[3], alpha(c, .3f * k), gs ? 9 * k : 5); g.line(b[0], b[1], b[2], b[3], alpha(c, .8f * k), gs ? 4 * k : 2); g.line(b[0], b[1], b[2], b[3], alpha(0xFFFFFFFF, k), gs ? 1.6f * k : .8f);
             g.glow(b[2], b[3], gs ? 14 : 7, alpha(c, k));
         }
-        for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, p);
         for (float[] b : bolts) bolt(g, b);
         for (float[] b : booms) boom(g, b);
         world = w;
@@ -753,25 +753,37 @@ public final class Renderer {
         for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(core, k), fire ? 3 : 2f); }
         g.glow(b[2], b[3], (fire ? 26 : 18) * k, alpha(gl, k)); g.glow(x0, y0, 10 * k, alpha(gl, k));
     }
-    /** GROUND BENDER: columna de tierra café, de bordes irregulares, con terrones y grumos. */
+    /** GROUND BENDER: roca de tierra maciza (como en el dibujo del usuario): caras en tres tonos de café, borde oscuro, grietas y puntos de arena. Se dibuja desde su forma, así se ven los mordiscos de los disparos. */
+    static final int[] EARTH_TONES = {0xFFB07C45, 0xFF8B5A2B, 0xFF64401F};
     void pillar(Gfx g, World.Pillar p) {
-        float x = p.x, w = p.w, top = p.top(), base = p.base; int seed = p.x * 7 + p.maxH;
-        if (p.life < 60 && (p.life / 4) % 2 == 0) x += 1; // tiembla antes de deshacerse
-        int n = Math.max(2, (int) Math.ceil(p.h / 6f)); float[] q = new float[(n + 1) * 4 + 10]; int k = 0;
-        for (int i = 0; i <= n; i++) { float y = base - Math.min(p.h, i * 6f); q[k++] = x - 2 + jag(seed, i) * 4; q[k++] = y; } // borde izquierdo, de abajo hacia arriba
-        float[] tip = {.15f, -3, .35f, 1, .55f, -5, .78f, 0, .92f, -2}; // la punta, quebrada
-        for (int i = 0; i < tip.length; i += 2) { q[k++] = x + w * tip[i]; q[k++] = top + tip[i + 1] * Math.min(1, p.h / 20f) + jag(seed, 50 + i) * 2; }
-        for (int i = n; i >= 0; i--) { float y = base - Math.min(p.h, i * 6f); q[k++] = x + w - 2 + jag(seed, 100 + i) * 4; q[k++] = y; } // borde derecho, de arriba hacia abajo
-        g.poly(java.util.Arrays.copyOf(q, k), 0xFF7A4E2A, INK, 1.2f);
-        for (int i = 0; i < p.h / 7; i++) { // terrones oscuros y grumos claros
-            float yy = base - 4 - i * 7 - jag(seed, 300 + i) * 4, xx = x + 3 + jag(seed, 400 + i) * (w - 9), sz = 2 + jag(seed, 500 + i) * 3;
-            if (yy < top + 4) break;
-            g.circle(xx, yy, sz, 0xFF5C3A1E, 0, 0); g.rect(x + 3 + jag(seed, 600 + i) * (w - 7), yy - 3, 2, 2, 0xFFA9784A);
+        int top = p.top(), seed = p.kind * 131 + p.x; float sh = p.life < 60 && (p.life / 4) % 2 == 0 ? 1 : 0; // tiembla antes de deshacerse
+        float ox = p.x + sh;
+        for (int r = 0; r < p.h; r++) { // por fila, tramos del mismo tono: caras en diagonal, como roca tallada
+            int y = top + r, c = 0;
+            while (c < p.w) {
+                if (!p.m[r * p.w + c]) { c++; continue; }
+                int tone = face(p, c, r), c0 = c; while (c < p.w && p.m[r * p.w + c] && face(p, c, r) == tone) c++;
+                g.rect(ox + c0, y, c - c0, 1.6f, EARTH_TONES[tone]); // 1.6: sin rayas entre filas
+            }
         }
-        g.line(x + 2, base - 1, x + 2, top + 4, 0x55C8955E, 2); // luz en el costado
-        if (p.h < p.maxH) for (int i = 0; i < 3; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(x - 4 + a * (w + 8), base - 2 - (p.h + i * 5) % 8, 3, 3, 0xFF7A4E2A); } // tierra que salta al subir
+        for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { // borde: donde la tierra toca el aire
+            if (!p.m[r * p.w + c]) continue;
+            boolean edge = c == 0 || c == p.w - 1 || r == 0 || !p.m[r * p.w + c - 1] || !p.m[r * p.w + c + 1] || !p.m[(r - 1) * p.w + c];
+            if (edge) g.rect(ox + c, top + r, 1.3f, 1.3f, 0xFF2E1A0C);
+            else if (World.Pillar.jag(seed + r, c) < .045f) g.rect(ox + c, top + r, 1, 1, (c + r) % 2 == 0 ? 0xFFC99A62 : 0xFF4E2E14); // arena
+        }
+        for (int k = 0; k < 2 + p.kind; k++) { // grietas
+            int r0 = (int) (p.maxH * (.2f + .6f * World.Pillar.jag(seed, 900 + k))) - (p.maxH - p.h), c0 = (int) (p.w * (.3f + .4f * World.Pillar.jag(seed, 950 + k)));
+            int r1 = r0 + 6 + (int) (8 * World.Pillar.jag(seed, 990 + k)), c1 = c0 + (World.Pillar.jag(seed, 970 + k) > .5f ? 4 : -4);
+            if (r0 >= 0 && r1 < p.h && c1 >= 0 && c1 < p.w && p.m[r0 * p.w + c0] && p.m[r1 * p.w + c1]) g.line(ox + c0, top + r0, ox + c1, top + r1, 0xCC3A2212, 1);
+        }
+        if (p.h < p.maxH) for (int i = 0; i < 4; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(ox - 5 + a * (p.w + 10), p.base - 2 - (p.h + i * 5) % 9, 3, 3, EARTH_TONES[i % 3]); } // tierra que salta al subir
     }
-    static float jag(int a, int b) { int h = a * 73856093 ^ b * 19349663; h ^= h >>> 13; h *= 0x5bd1e995; h ^= h >>> 15; return (h & 0xFFFF) / 65535f; }
+    /** Cara de la roca en (c, r): 0 clara, 1 media, 2 oscura, en bandas diagonales. */
+    static int face(World.Pillar p, int c, int r) {
+        float u = (c - r * .55f * p.dir + p.maxH) / 11f; int band = (int) Math.floor(u);
+        int t = (int) (World.Pillar.jag(p.kind * 31 + 5, band) * 3); if (c < 3) t = 0; else if (c >= p.w - 4) t = 2; return t;
+    }
     /** TSUNAMI: ola que crece de chica a grande con la cresta enroscada hacia adelante. */
     void wave(Gfx g, Shot s) {
         float x = s.x, y = s.y, h = s.waveH(), d = s.vx >= 0 ? 1 : -1, ww = 10 + h * .55f, sw = (float) Math.sin(s.age * .5f) * 1.5f;
