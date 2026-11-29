@@ -370,7 +370,7 @@ public final class BaseRun implements Terrain.PageSource {
             if (s.w.pillar) { if (s.age % 6 == 1) for (Foe f : foes) if (f.alive && Math.abs(f.x - s.x) < 9 + f.hw && f.y > s.y - 72 && f.top() < s.y + 2) hurt(g, f, s.w.dmg); continue; }
             for (Foe f : foes) if (f.hit(s.x, s.y, 3)) {
                 if (s.w.ice) { freeze(g, f); s.dead = true; }
-                else if (s.w.punch) { launch(g, f, s.vx > 0 ? 1 : -1, s.w.dmg, 6); s.dead = true; }
+                else if (s.w.punch || s.w.jet) { launch(g, f, s.vx > 0 ? 1 : -1, s.w.dmg, 6); s.dead = true; }
                 else if (s.w.radius > 0) s.explode(g);
                 else if (s.w.dmg > 0) { hurt(g, f, s.w.dmg); push(f, s.vx, s.w.knock); if (!s.w.pierce) s.dead = true; }
                 break;

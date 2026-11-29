@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 33;
+    public static final int RULES = 34;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -175,6 +175,44 @@ public final class World {
     /** Daña el objeto en ese punto y lo empuja en la dirección del golpe (vx, vy). */
     // ---------- Madera: cada trozo aguanta WOOD_HP y al romperse sale en astillas de su color
     public static final int WOOD_HP = 22; public int[] woodDmg;
+    // ---------- Fuego: robots quemados y madera que arde
+    /** Madera ardiendo: {x, y, edad} sobre un píxel de madera. Quema su trozo de a poco y pasa a los vecinos; agua, hielo y viento la apagan. */
+    public final ArrayList<int[]> fires = new ArrayList<>();
+    public static final int FIRE_MAX = 60, FIRE_BITE = 8, FIRE_SPREAD = 50;
+    /** Prende la madera que haya a r píxeles de (x, y), si no hay ya un fuego ahí. */
+    public void igniteWood(float x, float y, int r) {
+        if (fires.size() >= FIRE_MAX || wet(y)) return;
+        int[] p = woodNear((int) x, (int) y, r); if (p == null) return;
+        for (int[] f : fires) if (Math.abs(f[0] - p[0]) < 14 && Math.abs(f[1] - p[1]) < 14) return;
+        fires.add(new int[]{p[0], p[1], 0}); fx(Fx.FIRE, p[0], p[1], 0, -1);
+    }
+    int[] woodNear(int x, int y, int r) {
+        if (t.at(x, y) == Terrain.WOOD) return new int[]{x, y};
+        for (int d = 2; d <= r; d += 2) for (int k = 0; k < 8; k++) { int xx = x + (int) (d * DIR8[k][0]), yy = y + (int) (d * DIR8[k][1]); if (t.at(xx, yy) == Terrain.WOOD) return new int[]{xx, yy}; }
+        return null;
+    }
+    static final float[][] DIR8 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
+    public void burnChance(Robot r, int by, float p) { if (r.burnT == 0 && rng.f() < p) r.ignite(this, by); else if (r.burnT > 0) r.burnBy = by; }
+    void stepBurns() {
+        boolean any = !fires.isEmpty(); for (Robot r : robots) any |= r.burnT > 0; if (!any) return;
+        for (Shot s : shots) if (s.w.douses() && s.wait == 0) { // agua, hielo y viento apagan (también el que reventó en este cuadro)
+            for (int i = fires.size() - 1; i >= 0; i--) { int[] f = fires.get(i); if (Math.abs(f[0] - s.x) < 22 && Math.abs(f[1] - s.y) < 22) { fires.remove(i); fx(Fx.FIRE, f[0], f[1], 1, -1); } }
+            for (Robot r : robots) if (r.burnT > 0 && Math.abs(r.px - s.x) < 20 && s.y > r.py - r.h - 14 && s.y < r.py + 10) r.douse(this);
+        }
+        for (Robot r : robots) if (r.burnT > 0) {
+            if (!r.alive() || r.wet) { r.douse(this); continue; }
+            if (--r.burnT % Robot.BURN_TICK == 0) { r.damage(this, 1, 0, 0, r.burnBy, r.px, r.py - r.h); fx(Fx.BURN, r.px, r.py - r.h - 6, 2, r.id); }
+            if (r.burnT == 0) r.douse(this);
+        }
+        int step = run != null ? Base.CELL : Terrain.FRAG;
+        for (int i = 0; i < fires.size(); i++) {
+            int[] f = fires.get(i); f[2]++;
+            if (t.at(f[0], f[1]) != Terrain.WOOD) { int[] p = woodNear(f[0], f[1], 6); if (p == null || wet(f[1])) { fires.remove(i--); fx(Fx.FIRE, f[0], f[1], 2, -1); continue; } f[0] = p[0]; f[1] = p[1]; }
+            if (f[2] % FIRE_BITE == 0) hitWood(f[0], f[1], 1); // se quema de a poco
+            if (f[2] % FIRE_SPREAD == FIRE_SPREAD / 2) for (int k = 0; k < 4; k++) igniteWood(f[0] + DIR8[k][0] * step, f[1] + DIR8[k][1] * step, step / 3); // pasa a la madera vecina
+            if (f[2] % 30 == 0) for (Robot r : robots) if (r.alive() && Math.abs(r.px - f[0]) < 14 && f[1] > r.py - r.h - 8 && f[1] < r.py + 6) burnChance(r, -1, .35f); // tocar madera ardiendo quema
+        }
+    }
     public boolean hitWood(float x, float y, float d) {
         int ix = (int) x, iy = (int) y; if (run != null) return run.woodHit(this, ix, iy, d); if (t.at(ix, iy) != Terrain.WOOD) return false;
         hurtWood(t.frag(ix, iy), d); return true;
@@ -239,7 +277,7 @@ public final class World {
             if (ground && Math.abs(p.vx) < .08f && p.vy == 0) { p.moving = false; p.vx = 0; p.fx = p.x; p.fy = p.y; }
         }
     }
-    private void hurt(Prop p, float d) {
+    void hurt(Prop p, float d) {
         if (p.gone || d <= 0) return;
         p.hp -= d; p.hitT = 6;
         if (p.hp <= 0) shatter(p);
@@ -283,7 +321,7 @@ public final class World {
         if (run != null) { int ri = run.roomAt(x, s.y); if (ri >= 0) top = Math.max(top, run.rooms.get(ri)[1]); } // en las bases, desde el techo de la habitación
         while (y > top && !t.solid(x, y - 1)) y--; int y0 = y; // desde el techo (o bien arriba)
         y = Math.max(y, (int) s.y - 40); while (y < t.H - 1 && y < s.y + 260 && !t.solid(x, y + 1)) y++;
-        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); }
+        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); burnChance(r, s.owner, .4f); }
         if (run != null) for (int k = y0; k < y; k += 8) if (run.boltFoe(this, x, k, w.dmg)) break;
         explode(x, y, 14, w.dmg * .5f, 6, 1.2f, s.owner);
         Fx f = fx(Fx.BOLT, x, y0, 0, s.owner); f.c = x; f.d = y; f.b = 1; // b = 1: rayo de fuego
@@ -383,8 +421,11 @@ public final class World {
     public void step(int[] in) {
         tick++;
         if (run != null) { in = in.clone(); run.pre(this, in); }
-        rAcc += robotRate; while (rAcc >= 1) { rAcc -= 1; for (int i = 0; i < robots.length; i++) robots[i].step(this, i < in.length ? in[i] : 0); }
-        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) s.step(this); } droneHits(); }
+        rAcc += robotRate; while (rAcc >= 1) { rAcc -= 1; for (int i = 0; i < robots.length; i++) { Robot r = robots[i]; int ox = r.px; boolean og = r.grounded; float ovy = r.vy;
+            r.step(this, i < in.length ? in[i] : 0);
+            if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
+        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { s.step(this); if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
+        stepBurns();
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);
         if (--bonusT <= 0 && bonus.size() < bonusMax && (bonusKinds & 7) != 0) {
             bonusT = (500 + rng.i(400)) * 4 / Math.max(4, bonusMax); // con más premios, salen más seguido
@@ -416,7 +457,8 @@ public final class World {
         if (woodDmg != null) { int s = 0; for (int i = 0; i < woodDmg.length; i++) s += woodDmg[i] * (i + 1); h = h * 31 + s; }
         for (Shot s : shots) h = h * 31 + Float.floatToIntBits(s.x) + 7 * Float.floatToIntBits(s.y);
         for (Prop p : props) h = h * 31 + Float.floatToIntBits(p.hp) + p.x * 17 + p.y * 3;
-        for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy);
+        for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy) + 7 * r.cageHits + 11 * r.burnT + Float.floatToIntBits(r.burnMove);
+        for (int[] f : fires) h = h * 31 + f[0] * 7 + f[1] * 13 + f[2];
         if (run != null) h = h * 31 + run.hash();
         for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x + 17 * p.solid;
         return h;

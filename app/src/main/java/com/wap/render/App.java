@@ -549,10 +549,11 @@ public final class App {
     void sounds() {
         for (Fx f : w.fx) switch (f.type) {
             case Fx.EXPLODE: au.play(f.a > 50 ? Audio.BIG : Audio.BOOM); break;
-            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : Audio.SHOT); break; }
+            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : n.equals("ACUA BLAST") ? Audio.JET : Audio.SHOT); break; }
             case Fx.ARMOR: au.play(Audio.ARMOR); break;
             case Fx.BOLT: au.play(Audio.BLAST); break;
             case Fx.WAVE: au.play(Audio.WATER); break;
+            case Fx.JET: au.play(Audio.JET); break;
             case Fx.CRUMBLE: au.play(Audio.BOOM); break;
             case Fx.ICE: au.play(f.a == 2 ? Audio.BOOM : Audio.PICK); break;
             case Fx.HIT: au.play(Audio.HURT); if ((online ? (netDev & 4) != 0 : devMode && devDmg) && dmgNums.size() < 40) dmgNums.add(new float[]{f.x, f.y, f.a, 0}); break;
@@ -565,7 +566,7 @@ public final class App {
                 ren.feed(k == d || k < 0 ? names[d] + " SE BANEÓ DE LA VIDA" : names[d] + " FUE ELIMINADO POR " + names[k], RobotArt.COLOR[d]); break; }
             case Fx.SPLASH: au.play(Audio.JUMP); break;
             case Fx.LASSO: au.play(f.a == 1 ? Audio.HOOK : Audio.JUMP); break;
-            case Fx.TRAP: au.play(f.a > 0 ? Audio.BIG : Audio.PICK); break;
+            case Fx.TRAP: if (f.a != 2) au.play(f.a == 1 ? Audio.BIG : Audio.PICK); break;
             case Fx.FOE: au.play(Audio.SHOT); break;
             case Fx.FOE_DIE: au.play(f.a == BaseRun.BOSS ? Audio.BIG : Audio.BOOM); break;
             case Fx.DOOR: au.play(Audio.HOOK); if (f.a == 0) { fightT = FIGHT_T; au.play(Audio.BIG); } break;
@@ -736,9 +737,11 @@ public final class App {
     static final int COLS = 3, ROWS = 10;
     int armsPage;
     /** Columnas y filas por página de la lista de armas (letra chica). */
-    /** Colores de las tarjetas por elemento {relleno, luz, sombra}: normal gris, fuego rojo, agua azul, tierra verde, viento celeste. */
+    /** Colores de las tarjetas por elemento {relleno, luz, sombra}: normal gris, fuego rojo, agua azul, tierra verde, viento celeste, hielo blanco, eléctrico amarillo, plasma morado. */
     static final int[][] ELEMENT_COLORS = {{0xFF5A5F70, 0xFF8A90A3, 0xFF33364A}, {0xFFB5302A, 0xFFF0716A, 0xFF6E1512}, {0xFF2456B8, 0xFF6E9CF2, 0xFF12306E},
-        {0xFF3E8A3A, 0xFF7CCB6A, 0xFF1F4E1C}, {0xFF2499C2, 0xFF7FD8F2, 0xFF0F5A75}};
+        {0xFF3E8A3A, 0xFF7CCB6A, 0xFF1F4E1C}, {0xFF2499C2, 0xFF7FD8F2, 0xFF0F5A75}, {0xFFDDE7F2, 0xFFFFFFFF, 0xFF8FA3BA}, {0xFFE8C21E, 0xFFFFEA7A, 0xFF8E6E06}, {0xFF7A3FC4, 0xFFB98AF2, 0xFF3E1A70}};
+    /** Tarjetas claras (hielo, eléctrico): letras oscuras. */
+    static boolean lightCard(int e) { return e == Wpn.E_ICE || e == Wpn.E_ELEC; }
     int armsCols() { float a = W - (12 * u + 200 * u + 8 * u) - 12 * u; return Math.max(3, Math.min(5, (int) (a / 54))); }
     int armsRows() { return Math.max(4, (int) ((H - 6 * u - 30) / 14)); }
     void navArms(int p) {
@@ -1022,7 +1025,7 @@ public final class App {
             if (c) box(g, x, yy, gw - 2, gh - 2, GOLD, CREAM, 0xFFB8862A);
             else box(g, x, yy, gw - 2, gh - 2, el[0], el[1], el[2]);
             if (eq && !c) { g.rect(x, yy, gw - 2, 2, CREAM); g.rect(x, yy + gh - 4, gw - 2, 2, CREAM); g.rect(x, yy, 2, gh - 2, CREAM); g.rect(x + gw - 4, yy, 2, gh - 2, CREAM); } // equipada: marco claro
-            String nm = Wpn.ALL[i].label; int tc = c ? DEEP : CREAM; float cx = x + (gw - 2) / 2;
+            String nm = Wpn.ALL[i].label; int tc = c || lightCard(Wpn.ALL[i].element) ? DEEP : CREAM; float cx = x + (gw - 2) / 2;
             if (PixelFont.tinyW(nm) <= gw - 6 || nm.indexOf(' ') < 0) PixelFont.tiny(g, nm, cx, yy + (gh - 2) / 2 - 2, tc, 0);
             else { int sp = nm.lastIndexOf(' ', nm.length() / 2 + 2); if (sp < 0) sp = nm.indexOf(' '); PixelFont.tiny(g, nm.substring(0, sp), cx, yy + (gh - 2) / 2 - 5, tc, 0); PixelFont.tiny(g, nm.substring(sp + 1), cx, yy + (gh - 2) / 2 + 1, tc, 0); }
             btn(x, yy, gw, gh, () -> { cur = ix; eslots()[selSlot] = ix; selSlot = (selSlot + 1) % SLOTS; fanTap(ix); });

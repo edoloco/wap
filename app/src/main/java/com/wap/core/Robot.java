@@ -34,6 +34,17 @@ public final class Robot {
     public int pendWpn = -1, wpnT;
     /** BOOBLE SEAL: la burbuja que lo tiene atrapado (null si nada) y cuántas veces disparó para romperla. */
     public Shot bubble; public int bubbleHits;
+    /** ROBOT TRAP: atrapado en la trampa (se libera apretando botones) y un rato inmune después de salir. */
+    public Shot caged; public int cageHits, cageImm;
+    /** QUEMADO: burnT = tiempo que le queda ardiendo (pierde 1 cada BURN_TICK); burnMove = cuánto se ha movido o saltado (con BURN_OUT se apaga). */
+    public int burnT, burnBy = -1; public float burnMove;
+    public static final int BURN_MAX = 900, BURN_TICK = 15; public static final float BURN_OUT = 300, BURN_JUMP = 75;
+    public void ignite(World g, int by) {
+        if (!alive() || wet || frozenT > 0 || caged != null || deadT > 0) return;
+        if (burnT == 0) { burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 0, id); }
+        burnT = BURN_MAX; burnBy = by;
+    }
+    public void douse(World g) { if (burnT == 0) return; burnT = 0; burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 1, id); }
     /** FREEZEE FLOW: frío acumulado; al llegar a FREEZE queda en un cubo de hielo (frozenT) que se rompe con 7 disparos. */
     public float chill; public int frozenT, frozenBy, iceHits, icePrev, iceImm;
     public static final float FREEZE = 150; public static final int FROZEN_MAX = 600, BOLT_STUN = 40;
@@ -106,7 +117,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; bubble = null; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; bubble = null; caged = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -261,6 +272,17 @@ public final class Robot {
             in = 0; vx *= .9f;
         } else if (chill > 0) chill = Math.max(0, chill - .8f);
         if (iceImm > 0) iceImm--;
+        if (cageImm > 0) cageImm--;
+        if (caged != null && deadT == 0) { // ROBOT TRAP: flota en el haz; cada A o B cuenta; con TRAP_HITS se suelta
+            if (caged.dead) caged = null;
+            else {
+                int press = in & ~prev & (Input.A | Input.B);
+                if (press != 0) { if (++cageHits >= Shot.TRAP_HITS) { caged = null; cageImm = 60; vy = -5; g.fx(Fx.TRAP, px, py - h / 2f, 3, id); prev = in; return; } g.fx(Fx.HOOK, px, py - h / 2f, 0, id); }
+                px = Math.round(caged.x); py = Math.round(caged.y - 22 + (float) StrictMath.sin(caged.holdT * .12f) * 2); vx = vy = 0; rope = 0; grounded = false;
+                if (g.tick % Shot.TRAP_TICK == 0) damage(g, 1, 0, 0, caged.owner, px, py - h / 2f);
+                prev = in; return;
+            }
+        }
         if (bubble != null && deadT == 0) { // atrapado en una burbuja: cada A cuenta; con 7 la rompe
             if (((in & ~prev) & Input.A) != 0 && ++bubbleHits >= Shot.BUBBLE_HITS) bubble.pop(g); else if (((in & ~prev) & Input.A) != 0) g.fx(Fx.HOOK, px, py - h / 2f, 0, id);
             prev = in; return; }

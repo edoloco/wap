@@ -35,7 +35,7 @@ public final class Shot {
         }
         if (w.sticky) {
             if (w.trigger > 0 && age > 40) for (Robot r : g.robots) if (r.alive() && near(r, w.trigger)) { explode(g); return; }
-            if (w.burn) for (Robot r : g.robots) if (r.alive() && age % 6 == 0 && near(r, 14)) r.damage(g, w.dmg * 3, 0, -.2f, owner, x, y);
+            if (w.burn) for (Robot r : g.robots) if (r.alive() && age % 6 == 0 && near(r, 14)) { r.damage(g, w.dmg * 3, 0, -.2f, owner, x, y); g.burnChance(r, owner, .2f); }
         }
         if (life > 0 && --life == 0) { explode(g); return; }
         if (stuck) { if (!g.t.solid((int) x, (int) y + 2) && !g.t.solid((int) x, (int) y - 2) && !g.t.solid((int) x - 2, (int) y) && !g.t.solid((int) x + 2, (int) y)) stuck = false; return; }
@@ -105,6 +105,9 @@ public final class Shot {
     }
     private boolean near(Robot r, int d) { return Math.abs(r.px - x) < d && y > r.py - r.h - d && y < r.py + d; }
     private boolean hitRobot(World g, Robot r) {
+        if (w.douses()) r.douse(g); // agua, hielo o viento apagan al quemado
+        if (w.element == Wpn.E_FIRE) g.burnChance(r, owner, .3f); // el fuego, al azar, deja quemado
+        if (w.jet) { r.launch(g, vx > 0 ? 1 : -1, owner, w.dmg); r.vy = Math.min(r.vy, -6); dead = true; return true; } // ACUA BLAST: lo lanza
         if (w.lasso) { r.lasso(g, owner); dead = true; return true; }
         if (w.ice) { r.chill(g, owner); dead = true; return true; } // brisa helada: enfría; mucho rato seguido, lo congela
         if (w.punch) { r.launch(g, vx > 0 ? 1 : -1, owner, w.dmg); dead = true; return true; } // Cannon Punch: lo lanza en el sentido del golpe
@@ -113,8 +116,18 @@ public final class Shot {
         r.damage(g, w.dmg, vx / s * k, vy / s * k - .15f, owner, x, y);
         return false;
     }
-    /** Robot Trap: se abre, sale un haz de luz y atrae todo hacia el centro; quien llega al centro pierde toda la energía. */
-    public static final int TRAP_OPEN = 45, TRAP_END = 260, TRAP_BOOM = 350; public static final float TRAP_R = 100;
+    /** Robot Trap: una bola que se abre y lanza un haz de luz; atrae todo, absorbe lo que está cerca o toca el haz y atrapa al robot que toca.
+     *  Atrapar quita TRAP_CATCH; adentro se pierden 3 por segundo; se sale apretando A o B TRAP_HITS veces. */
+    public static final int TRAP_OPEN = 45, TRAP_END = 260, TRAP_BOOM = 350, TRAP_HOLD = 600, TRAP_HITS = 10, TRAP_TICK = 20; public static final float TRAP_R = 100, TRAP_CATCH = 50;
+    public int holdT;
+    /** ¿(px, py) está dentro del haz de luz (triángulo que sube desde la bola) o pegado a la bola? */
+    public boolean inTrapBeam(float px, float py, float pad) {
+        float ty = y - 15, H = 150; if (Math.abs(px - x) < 12 + pad && Math.abs(py - (y - 7)) < 12 + pad) return true;
+        if (py > ty || py < ty - H) return false;
+        return Math.abs(px - x) < 46 * (ty - py) / H + 6 + pad;
+    }
+    /** Suelta a quien tenga atrapado. */
+    void trapRelease(World g) { for (Robot r : g.robots) if (r.caged == this) { r.caged = null; r.cageImm = 60; r.vy = -4; } }
     /** La trampa no se pega: rebota en paredes y techos y siempre termina en el suelo. */
     private void trapMove(World g) {
         if (stuck) { if (g.t.solid((int) x, (int) y + 2)) { trap(g); return; } stuck = false; } // si le quitan el suelo, vuelve a caer
@@ -133,24 +146,32 @@ public final class Shot {
         if (t == TRAP_OPEN) g.fx(Fx.TRAP, x, y, 0, owner);
         if (t > TRAP_OPEN && t < TRAP_END) {
             for (Robot r : g.robots) {
-                if (!r.alive() || r.invuln > 0) continue; // atrae a todos, también a quien la puso
+                if (!r.alive() || r.invuln > 0 || r.caged != null || r.cageImm > 0) continue; // atrae a todos, también a quien la puso
                 float dx = x - r.px, dy = y - (r.py - 20), d = (float) StrictMath.hypot(dx, dy);
                 if (d > TRAP_R) continue;
                 float p = .4f + 3 * (1 - d / TRAP_R);
                 r.vx += Math.signum(dx) * Math.min(p, Math.abs(dx) * .5f + .1f); if (dy < -10) r.vy = Math.min(r.vy, 0) - .2f; // hacia el centro
-                if (Math.abs(dx) < 9 && r.py > y - 70 && r.py < y + 12) { g.fx(Fx.TRAP, x, y, 1, r.id); r.damage(g, 999, 0, -3, owner, r.px, r.py - 30); }
+                if (inTrapBeam(r.px, r.py - r.h / 2f, 4) || inTrapBeam(r.px, r.py - 4, 4)) { // lo tocó el haz: queda atrapado
+                    r.caged = this; r.cageHits = 0; r.bubble = null; r.lassoT = 0; r.rope = 0; r.vx = r.vy = 0;
+                    g.fx(Fx.TRAP, x, y, 1, r.id); r.damage(g, TRAP_CATCH, 0, 0, owner, r.px, r.py - 30);
+                }
             }
-            for (Shot o : g.shots) if (o != this && !o.w.trap && o.wait == 0) {
-                float dx = x - o.x, dy = y - 10 - o.y, d = (float) StrictMath.hypot(dx, dy);
-                if (d < TRAP_R && d > 1) { o.vx += dx / d * .5f; o.vy += dy / d * .5f; o.stuck = false; }
+            for (Shot o : g.shots) if (o != this && !o.w.trap && o.wait == 0 && !o.dead) {
+                float dx = x - o.x, dy = y - 8 - o.y, d = (float) StrictMath.hypot(dx, dy);
+                if (d < 14) { o.dead = true; g.fx(Fx.TRAP, o.x, o.y, 2, owner); continue; } // absorbido
+                if (inTrapBeam(o.x, o.y, 0) && d > 1) { o.vx = dx / d * 5; o.vy = dy / d * 5; o.stuck = false; } // el haz lo chupa
+                else if (d < TRAP_R && d > 1) { o.vx += dx / d * .5f; o.vy += dy / d * .5f; o.stuck = false; }
             }
             if (g.run != null) g.run.trapPull(g, x, y, owner); // y los enemigos de la base
             for (Prop p : g.props) if (!p.gone) { // y también las cajas
                 float dx = x - (p.x + p.w / 2f), dy = y - (p.y + p.h / 2f), d = (float) StrictMath.hypot(dx, dy);
+                if (d < 22 + p.w / 2f || inTrapBeam(p.x + p.w / 2f, p.y + p.h / 2f, p.w / 2f)) { if (hops % 6 == 0) g.hurt(p, 40); } // absorbida de a poco
                 if (d < TRAP_R + p.w / 2f && d > 8 && hops % 4 == 0) g.push(p, dx / d * 1.2f, dy / d * 1.2f - .3f);
             }
         }
-        if (t >= TRAP_BOOM) { dead = true; g.explode(x, y - 3, 12, 6, 6, .8f, owner); }
+        boolean holding = false; for (Robot r : g.robots) if (r.caged == this) holding = true;
+        if (holding && t >= TRAP_END - 2) { hops--; if (++holdT >= TRAP_HOLD) { trapRelease(g); hops = TRAP_END; } } // con alguien adentro, sigue abierta (hasta 10 s)
+        if (t >= TRAP_BOOM) { trapRelease(g); dead = true; g.explode(x, y - 3, 12, 6, 6, .8f, owner); }
     }
     /** FLAME TOWER: llamas a cada lado sobre el piso, una tras otra hacia afuera, hasta que se acaba el suelo o hay una pared. */
     void towers(World g, float x0, float y0) {
@@ -167,11 +188,16 @@ public final class Shot {
         for (int yy = (int) y - 26; yy < (int) y + 40; yy++) if (!g.t.solid(ix, yy) && g.t.solid(ix, yy + 1)) return yy + 1;
         return -1;
     }
+    /** Lengua de fuego de FLAME TOWER: crece en 5 etapas (como el dibujo del usuario), se mece arriba y al final se encoge. */
+    public static final float[] TONGUE_H = {0, 10, 20, 34, 48, 62};
+    public float tongueStage() { float up = 1 + age / 6f, down = life > 0 ? life / 3f : 5; return Math.max(0, Math.min(5, Math.min(up, down))); }
+    public float tongueH() { float s = tongueStage(); int i = (int) s; return i >= 5 ? TONGUE_H[5] : TONGUE_H[i] + (TONGUE_H[i + 1] - TONGUE_H[i]) * (s - i); }
     /** Llama de FLAME TOWER: sube del piso y quema a quien esté encima (no al que la lanzó). */
     private void pillarMove(World g) {
         if (life > 0 && --life == 0) { dead = true; return; }
         if (g.wet(y - 4)) { dead = true; return; }
-        if (age % 6 == 1) for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < 9 && r.py > y - 72 && r.py - r.h < y + 2) r.damage(g, w.dmg, 0, -1.2f, owner, x, y - 20);
+        int top = (int) (y - tongueH()); if (age % 6 == 1) for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < 9 && r.py > top && r.py - r.h < y + 2) { r.damage(g, w.dmg, 0, -1.2f, owner, x, y - 20); g.burnChance(r, owner, .35f); }
+        if (age % 4 == 0) g.igniteWood(x, y + 2, 6);
     }
     /** BOOBLE SEAL: avanza lento, sube flotando y atrapa al primero que toca; con alguien adentro sube despacio y le quita vida. */
     private void bubbleMove(World g) {
