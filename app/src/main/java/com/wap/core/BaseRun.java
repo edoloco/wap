@@ -150,7 +150,7 @@ public final class BaseRun implements Terrain.PageSource {
     public static final class Foe {
         public final int type; public float x, y, vx, vy, hp, maxHp, aim; public int t, state, dir = 1, hurtT; public boolean alive = true; public final boolean mirrored;
         /** Lo mismo que les pasa a los jugadores: aturdido, congelado, lanzado (girando), atado al rayo, en una burbuja, empujado. */
-        public int stunT, frozenT, thrownT, lassoT, lassoBy = -1, effHits, effTick = -999; public float rot, kx; public Shot bubble;
+        public int stunT, frozenT, thrownT, lassoT, lassoBy = -1, effHits, effTick = -999, iceN, iceT = -9999; public float rot, kx; public Shot bubble;
         public boolean busy() { return stunT > 0 || frozenT > 0 || thrownT > 0 || lassoT > 0 || bubble != null; }
         public final float hw, h; final float homeX, homeY;
         public Foe(int type, float x, float y, boolean mirrored) {
@@ -370,7 +370,8 @@ public final class BaseRun implements Terrain.PageSource {
             if (s.w.pillar) { if (s.age % 6 == 1) for (Foe f : foes) if (f.alive && Math.abs(f.x - s.x) < 9 + f.hw && f.y > s.y - 72 && f.top() < s.y + 2) hurt(g, f, s.w.dmg); continue; }
             for (Foe f : foes) if (f.hit(s.x, s.y, 3)) {
                 if (s.w.ice) { freeze(g, f); s.dead = true; }
-                else if (s.w.punch || s.w.jet) { launch(g, f, s.vx > 0 ? 1 : -1, s.w.dmg, 6); s.dead = true; }
+                else if (s.w.shard) { hurt(g, f, s.w.dmg); if (g.tick - f.iceT > Robot.ICE_SHARD_GAP) f.iceN = 0; f.iceT = g.tick; if (++f.iceN >= Robot.ICE_SHARDS) { f.iceN = 0; freeze(g, f); } g.fx(Fx.ICE, s.x, s.y, 3, s.owner); s.dead = true; }
+                else if (s.w.punch) { launch(g, f, s.vx > 0 ? 1 : -1, s.w.dmg, 6); s.dead = true; }
                 else if (s.w.radius > 0) s.explode(g);
                 else if (s.w.dmg > 0) { hurt(g, f, s.w.dmg); push(f, s.vx, s.w.knock); if (!s.w.pierce) s.dead = true; }
                 break;

@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 34;
+    public static final int RULES = 35;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -424,7 +424,7 @@ public final class World {
         rAcc += robotRate; while (rAcc >= 1) { rAcc -= 1; for (int i = 0; i < robots.length; i++) { Robot r = robots[i]; int ox = r.px; boolean og = r.grounded; float ovy = r.vy;
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
-        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { s.step(this); if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
+        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { s.step(this); if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
         stepBurns();
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);
         if (--bonusT <= 0 && bonus.size() < bonusMax && (bonusKinds & 7) != 0) {

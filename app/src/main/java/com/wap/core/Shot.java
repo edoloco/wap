@@ -107,7 +107,7 @@ public final class Shot {
     private boolean hitRobot(World g, Robot r) {
         if (w.douses()) r.douse(g); // agua, hielo o viento apagan al quemado
         if (w.element == Wpn.E_FIRE) g.burnChance(r, owner, .3f); // el fuego, al azar, deja quemado
-        if (w.jet) { r.launch(g, vx > 0 ? 1 : -1, owner, w.dmg); r.vy = Math.min(r.vy, -6); dead = true; return true; } // ACUA BLAST: lo lanza
+        if (w.shard) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -.5f, owner, x, y); r.iceShard(g, owner); g.fx(Fx.ICE, x, y, 3, owner); dead = true; return true; } // ICE SHOTTER: con 3 se congela
         if (w.lasso) { r.lasso(g, owner); dead = true; return true; }
         if (w.ice) { r.chill(g, owner); dead = true; return true; } // brisa helada: enfría; mucho rato seguido, lo congela
         if (w.punch) { r.launch(g, vx > 0 ? 1 : -1, owner, w.dmg); dead = true; return true; } // Cannon Punch: lo lanza en el sentido del golpe
@@ -198,6 +198,7 @@ public final class Shot {
         if (g.wet(y - 4)) { dead = true; return; }
         int top = (int) (y - tongueH()); if (age % 6 == 1) for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < 9 && r.py > top && r.py - r.h < y + 2) { r.damage(g, w.dmg, 0, -1.2f, owner, x, y - 20); g.burnChance(r, owner, .35f); }
         if (age % 4 == 0) g.igniteWood(x, y + 2, 6);
+        if (age % 5 == 0) g.fx(Fx.SMOKE, x, y - tongueH(), 1, 0); // humo, como el napalm
     }
     /** BOOBLE SEAL: avanza lento, sube flotando y atrapa al primero que toca; con alguien adentro sube despacio y le quita vida. */
     private void bubbleMove(World g) {

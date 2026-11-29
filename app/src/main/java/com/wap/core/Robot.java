@@ -44,6 +44,13 @@ public final class Robot {
         if (burnT == 0) { burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 0, id); }
         burnT = BURN_MAX; burnBy = by;
     }
+    /** ICE SHOTTER: cada cristal cuenta; con ICE_SHARDS seguidos (a menos de 3 s entre uno y otro) se congela. */
+    public int iceShards, iceShardT = -9999; public static final int ICE_SHARDS = 3, ICE_SHARD_GAP = 180;
+    public void iceShard(World g, int by) {
+        if (!alive() || frozenT > 0 || iceImm > 0) return;
+        if (g.tick - iceShardT > ICE_SHARD_GAP) iceShards = 0; iceShardT = g.tick;
+        if (++iceShards >= ICE_SHARDS) { iceShards = 0; chill(g, by); }
+    }
     public void douse(World g) { if (burnT == 0) return; burnT = 0; burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 1, id); }
     /** FREEZEE FLOW: frío acumulado; al llegar a FREEZE queda en un cubo de hielo (frozenT) que se rompe con 7 disparos. */
     public float chill; public int frozenT, frozenBy, iceHits, icePrev, iceImm;
@@ -117,7 +124,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; bubble = null; caged = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; bubble = null; caged = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {

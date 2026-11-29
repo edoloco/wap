@@ -687,6 +687,7 @@ public class Sim {
             Renderer rd=new Renderer();rd.reset(w);rd.freeCam=true;rd.camX=a.px+80;rd.camY=a.py-90;BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g=new J(im);rd.drawWorld(g,w,0);rd.drawWorld(g,w,0);ImageIO.write(im,"png",new File(out,"43c_pilares_juntos.png"));}
     }
 
+    static void shotPng2(World w,Wpn is,Robot b,String out)throws Exception{w.spawn(is,0,b.px-90,b.py-25,9.5f,0);w.spawn(is,0,b.px-140,b.py-25,9.5f,0);w.step(new int[2]);w.step(new int[2]);shotPng(w,b.px-80,b.py-40,out,"50_ice_shotter.png");for(int i=0;i<15;i++)w.step(new int[2]);b.frozenT=0;b.iceShards=2;b.iceImm=0;}
     static void fuegoAgua(String out)throws Exception{
         String[][] el={{"CANNON PUNCH","0"},{"HELLRAIDER","7"},{"FREEZEE FLOW","5"},{"ELECTRIC THUNDER","6"},{"CRACKLER","6"},{"ACUA BLAST","2"},{"TSUNAMI","2"},{"ROBOT TRAP","7"},{"THUNDERBOLT","1"},{"GROUND BENDER","3"},{"SPIKEBALLS","3"},{"ZIMM","7"},{"SHOTGUN","0"}};
         boolean ok=true;String bad="";for(String[] e:el){int i=Wpn.index(e[0]);if(i<0||Wpn.ALL[i].element!=Integer.parseInt(e[1])){ok=false;bad+=e[0]+" ";}}check(ok,"elementos de las armas según la lista "+bad);
@@ -710,12 +711,16 @@ public class Sim {
         int w1=0;for(int y=420;y<=560;y+=2)for(int x=700;x<=900;x+=2)if(ww.t.at(x,y)==Terrain.WOOD)w1++;check(maxF>=4&&w1<w0,"el fuego pasa a la madera vecina y la va quemando ("+maxF+" fuegos, "+w0+"→"+w1+")");
         shotPng(ww,800,480,out,"47_madera_ardiendo.png");
         for(int i=0;i<4000&&!ww.fires.isEmpty();i++)ww.step(new int[2]);int w2c=0;for(int y=420;y<=560;y+=2)for(int x=700;x<=900;x+=2)if(ww.t.at(x,y)==Terrain.WOOD)w2c++;check(ww.fires.isEmpty()&&w2c<w0/10,"si nadie la apaga, se quema toda ("+w2c+")");
-        ww=new World(1,1,kk,kk,Level.empty("MADERA"));ww.robots[0].px=100;ww.robots[1].px=1700;ww.t.rect(700,420,900,560,true,4,Terrain.WOOD,0xFFC8955A);ww.igniteWood(702,500,6);for(int i=0;i<120;i++)ww.step(new int[2]);int nf=ww.fires.size();
-        for(int k=0;k<8;k++){for(int j=0;j<6;j++)ww.spawn(Wpn.ALL[Wpn.index("ACUA BLAST")],0,640,430+j*22,12,0);for(int i=0;i<25;i++)ww.step(new int[2]);}check(nf>0&&ww.fires.size()<nf,"el agua apaga la madera ("+nf+"→"+ww.fires.size()+")");
-        // ACUA BLAST
-        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+200;a.facing=1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("ACUA BLAST")];a.ammo[3]=1;h0=b.hp;boolean thrown=false,spl=false,pj=false;
-        for(int i=0;i<40;i++){w.step(new int[]{i<2?Input.A:0,0});thrown|=b.thrownT>0;for(Fx f:w.fx)spl|=f.type==Fx.JET;if(!pj)for(Shot sh:w.shots)if(sh.w.jet&&sh.age==9){pj=true;shotPng(w,a.px+100,a.py-40,out,"48_acua_blast.png");}w.fx.clear();}
-        check(thrown&&Math.abs(h0-b.hp-20)<1.5f,"ACUA BLAST lanza al rival y quita 20 ("+(h0-b.hp)+")");check(spl,"termina en partículas blancas");
+        ww=new World(1,1,kk,kk,Level.empty("MADERA"));ww.robots[0].px=100;ww.robots[1].px=1700;ww.t.rect(700,420,900,560,true,4,Terrain.WOOD,0xFFC8955A);ww.igniteWood(702,500,6);for(int i=0;i<40;i++)ww.step(new int[2]);int nf=ww.fires.size();
+        for(int k=0;k<60;k++){ww.spawn(Wpn.ALL[Wpn.index("ACUA BLAST")],0,640,470+(k*7)%60,11,0);ww.step(new int[2]);}for(int i=0;i<20;i++)ww.step(new int[2]);check(nf>0&&ww.fires.isEmpty(),"el agua apaga la madera ("+nf+"→"+ww.fires.size()+")");
+        // ACUA BLAST: chorro de gotas que empuja; se gasta y se recarga
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+150;a.facing=1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=Wpn.ALL[Wpn.index("ACUA BLAST")];a.ammo[3]=Wpn.ALL[Wpn.index("ACUA BLAST")].clip;h0=b.hp;int bx0=b.px;boolean spl=false,pj=false,empty=false;
+        for(int i=0;i<90;i++){w.step(new int[]{Input.A,0});for(Fx f:w.fx)spl|=f.type==Fx.JET;w.fx.clear();if(!pj&&i==20){pj=true;shotPng(w,a.px+90,a.py-40,out,"48_acua_blast.png");}empty|=a.ammo[3]==0&&a.reload[3]>0;}
+        check(b.px-bx0>40&&h0-b.hp>3,"ACUA BLAST: el chorro empuja lejos al rival ("+(b.px-bx0)+" px, "+(h0-b.hp)+")");check(spl,"las gotas terminan en partículas blancas");check(empty,"el chorro se gasta y se recarga, como el FLAMER");
+        // ICE SHOTTER: tres cristales congelan
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+160;a.facing=1;run(w,0,2);Wpn is=Wpn.ALL[Wpn.index("ICE SHOTTER")];check(is.element==Wpn.E_ICE,"ICE SHOTTER es de hielo");
+        for(int k=0;k<2;k++){w.spawn(is,0,b.px-60,b.py-25,9.5f,0);run(w,0,12);}check(b.frozenT==0&&b.iceShards==2,"dos cristales no congelan");shotPng2(w,is,b,out);
+        w.spawn(is,0,b.px-60,b.py-25,9.5f,0);run(w,0,12);check(b.frozenT>0,"el tercero lo congela");
     }
     public static void main(String[] a)throws Exception{fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }

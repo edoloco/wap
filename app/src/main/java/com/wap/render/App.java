@@ -549,11 +549,10 @@ public final class App {
     void sounds() {
         for (Fx f : w.fx) switch (f.type) {
             case Fx.EXPLODE: au.play(f.a > 50 ? Audio.BIG : Audio.BOOM); break;
-            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : n.equals("ACUA BLAST") ? Audio.JET : Audio.SHOT); break; }
+            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; if (n.equals("ACUA BLAST")) { long now = System.nanoTime(); if (now - jetSnd > 380_000_000L) { jetSnd = now; au.play(Audio.JET); } break; } au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : Audio.SHOT); break; }
             case Fx.ARMOR: au.play(Audio.ARMOR); break;
             case Fx.BOLT: au.play(Audio.BLAST); break;
             case Fx.WAVE: au.play(Audio.WATER); break;
-            case Fx.JET: au.play(Audio.JET); break;
             case Fx.CRUMBLE: au.play(Audio.BOOM); break;
             case Fx.ICE: au.play(f.a == 2 ? Audio.BOOM : Audio.PICK); break;
             case Fx.HIT: au.play(Audio.HURT); if ((online ? (netDev & 4) != 0 : devMode && devDmg) && dmgNums.size() < 40) dmgNums.add(new float[]{f.x, f.y, f.a, 0}); break;
@@ -738,6 +737,7 @@ public final class App {
     int armsPage;
     /** Columnas y filas por página de la lista de armas (letra chica). */
     /** Colores de las tarjetas por elemento {relleno, luz, sombra}: normal gris, fuego rojo, agua azul, tierra verde, viento celeste, hielo blanco, eléctrico amarillo, plasma morado. */
+    long jetSnd; // ACUA BLAST: el chorro suena seguido, sin repetirse a cada gota
     static final int[][] ELEMENT_COLORS = {{0xFF5A5F70, 0xFF8A90A3, 0xFF33364A}, {0xFFB5302A, 0xFFF0716A, 0xFF6E1512}, {0xFF2456B8, 0xFF6E9CF2, 0xFF12306E},
         {0xFF3E8A3A, 0xFF7CCB6A, 0xFF1F4E1C}, {0xFF2499C2, 0xFF7FD8F2, 0xFF0F5A75}, {0xFFDDE7F2, 0xFFFFFFFF, 0xFF8FA3BA}, {0xFFE8C21E, 0xFFFFEA7A, 0xFF8E6E06}, {0xFF7A3FC4, 0xFFB98AF2, 0xFF3E1A70}};
     /** Tarjetas claras (hielo, eléctrico): letras oscuras. */
