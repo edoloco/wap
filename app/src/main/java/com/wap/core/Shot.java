@@ -9,6 +9,27 @@ public final class Shot {
     /** FLAME TOWER: distancia entre llamas. BOOBLE SEAL: radio con alguien adentro, golpes para romperla, daño cada cuántos cuadros. */
     public static final float TOWER_GAP = 24, BUBBLE_R = 32; public static final int BUBBLE_HITS = 7, BUBBLE_TICK = 20;
     /** BOOBLE SEAL: a quién tiene atrapado (-1 nadie). */
+    /** PLASMA BOOMERANG: fase 0 sale en línea recta girando, 1 da una vuelta (círculo) arriba, 2 vuelve a quien lo lanzó. No le hace daño a él.
+     *  Pega una vez por fase a cada uno. */
+    public int bPhase, bHits; public float bcx, bcy, bx0, spin; public final java.util.ArrayList<Object> bFoes = new java.util.ArrayList<>();
+    public static final float BOOM_OUT = 190, BOOM_R = 50, BOOM_V = 7; public static final int BOOM_MAX = 420;
+    void boomerMove(World g) {
+        if (age == 1) { bx0 = x; ang = vx >= 0 ? 1 : -1; } int dir = ang < 0 ? -1 : 1; spin += .5f; // ang guarda hacia dónde se lanzó
+        float ox = x, oy = y;
+        if (bPhase == 0) { x += dir * BOOM_V; if (g.t.solid((int) (x + dir * 4), (int) y) || Math.abs(x - bx0) >= BOOM_OUT) { bPhase = 1; bcx = x; bcy = y - BOOM_R; bHits = 0; bFoes.clear(); vy = 0; hops = 0; } }
+        else if (bPhase == 1) { hops++; float a = hops * BOOM_V / BOOM_R; x = bcx + dir * BOOM_R * (float) StrictMath.sin(a); y = bcy + BOOM_R * (float) StrictMath.cos(a); if (a >= 6.2832f) { bPhase = 2; bHits = 0; bFoes.clear(); } }
+        else {
+            Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
+            if (o == null || !o.alive()) { dead = true; g.fx(Fx.TRAP, x, y, 2, owner); return; }
+            float dx = o.px - x, dy = o.py - o.h / 2f - y, d = (float) StrictMath.hypot(dx, dy);
+            if (d < 14) { dead = true; g.fx(Fx.TRAP, x, y, 2, owner); return; } // lo atrapa de vuelta
+            x += dx / d * BOOM_V * 1.15f; y += dy / d * BOOM_V * 1.15f;
+        }
+        vx = x - ox; vy = y - oy;
+        if (age > BOOM_MAX) { dead = true; return; }
+        for (Robot r : g.robots) { if (!r.alive() || r.id == owner || (bHits & 1 << r.id) != 0) continue;
+            if (Math.abs(r.px - x) < Robot.HW + 6 && y > r.py - r.h - 6 && y < r.py + 4) { bHits |= 1 << r.id; r.damage(g, w.dmg, Math.signum(vx == 0 ? dir : vx) * w.knock, -1.5f, owner, x, y); } }
+    }
     public int held = -1; public boolean foeHeld; // foeHeld: la burbuja lleva a un enemigo de la base
     public void step(World g) {
         if (wait > 0) { wait--; return; } // cargas del Death Ray que salen después
@@ -20,6 +41,7 @@ public final class Shot {
         if (w.tornado) { tornadoMove(g); return; }
         if (w.strike) { if (wait == 0) { g.strike(this); dead = true; } return; }
         if (w.wave) { waveMove(g); return; }
+        if (w.boomer) { boomerMove(g); return; }
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas
         if (w.accel != 0) { float s = (float) StrictMath.hypot(vx, vy); if (s > .01f && s < 14) { vx += vx / s * w.accel; vy += vy / s * w.accel; } }

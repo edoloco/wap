@@ -729,6 +729,8 @@ public final class Renderer {
             case Wpn.PILLAR: tongue(g, s.x, s.y, s.tongueStage(), s.age, (int) s.x, 1); break; // lengua de fuego en 5 etapas, hecha de fuego como el napalm
             case Wpn.JET: break;
             case Wpn.SHARD: g.glow(s.x, s.y, 11, 0x669AD8FF); break;
+            case Wpn.BOOMER: { int c = boomColor(s); g.glow(s.x, s.y, 16, alpha(c, .7f)); g.glow(s.x, s.y, 7, 0xCCFFFFFF);
+                for (int i = 1; i <= 3; i++) g.glow(s.x - s.vx * i * 1.6f, s.y - s.vy * i * 1.6f, 9 - i * 2, alpha(c, .35f - i * .08f)); break; } // estela de plasma
             case Wpn.PLASMA: g.glow(s.x, s.y, 20 + s.age / 3 % 2 * 2, 0xEEFFC23A); g.glow(s.x, s.y, 9, 0xFFFFF6C0); g.circle(s.x, s.y, 4, 0xFFFFFFFF, 0, 0); break;
             case Wpn.LIGHT: g.glow(s.x, s.y, 11, 0xEE58D2FF); g.glow(s.x, s.y, 5, 0xFFE8FBFF); g.circle(s.x, s.y, 2.2f, 0xFFFFFFFF, 0, 0); break;
             case Wpn.GREEN: g.glow(s.x, s.y, 13, 0xCC5CFF3A); g.circle(s.x, s.y, 5, 0xFF46D62A, 0, 0); g.circle(s.x - 1.5f, s.y - 1.5f, 2, 0xFFD8FFC0, 0, 0); break;
@@ -865,6 +867,7 @@ public final class Renderer {
         for (int i = 0; i < 5; i++) { float a = i * 1.257f + tick * .07f; g.line(cx + (float) Math.cos(a) * R * .9f, cy + (float) Math.sin(a) * R * .9f, cx + (float) Math.cos(a + .4f) * R * .98f, cy + (float) Math.sin(a + .4f) * R * .98f, 0xCCF0E2FF, 1.2f); }
         for (int i = 0; i < r.cageHits; i++) { float a = i * 2.4f; g.line(cx + (float) Math.cos(a) * R * .55f, cy + (float) Math.sin(a) * R * .55f, cx + (float) Math.cos(a) * R, cy + (float) Math.sin(a) * R, 0xFFFFFFFF, 1); } // grietas: cuánto falta para salir
     }
+    static int boomColor(Shot s) { int c = s.owner >= 0 && s.owner < RobotArt.COLOR.length ? RobotArt.COLOR[s.owner] : 0xFFB04FD8; return mix(c, 0xFFFFFFFF, .25f); }
     void bubble(Gfx g, Shot s, World w) {
         Robot r = s.held >= 0 ? w.robots[s.held] : null; int hits = r != null ? r.bubbleHits : 0;
         float rad = r != null ? Shot.BUBBLE_R + (float) Math.sin(s.age * .2f) * 1.2f : 9 + (float) Math.sin(s.age * .3f) * .8f, sh = hits > 0 ? (float) Math.sin(s.age * 1.7f) * hits * .25f : 0;
@@ -988,6 +991,11 @@ public final class Renderer {
             case Wpn.JET: { float k = s.life > 0 && s.w.fuse > 0 ? s.life / (float) s.w.fuse : 1, rad = 2.6f + Math.min(4, s.age * .2f); // gota del chorro: crece al abrirse
                 g.line(s.x - s.vx * 1.3f, s.y - s.vy * 1.3f, s.x, s.y, alpha(0xFF9AD0FF, .8f * k), rad * 1.2f);
                 g.circle(s.x, s.y, rad, alpha(0xFF3F8FE0, .9f * Math.min(1, k * 2)), 0, 0); g.circle(s.x - rad * .3f, s.y - rad * .3f, rad * .45f, alpha(0xFFFFFFFF, Math.min(1, k * 2)), 0, 0); break; }
+            case Wpn.BOOMER: { // bumerán de plasma del color del jugador: dos brazos que giran
+                int c = boomColor(s); g.save(); g.translate(s.x, s.y); g.rotate(s.spin);
+                float[] arm = {-11, -3, 0, -2.5f, 11, -3, 12.5f, 0, 0, 4.5f, -12.5f, 0};
+                g.poly(arm, alpha(c, .9f), 0xFFFFFFFF, 1.2f); g.poly(new float[]{-8, -1.2f, 0, -.8f, 8, -1.2f, 0, 2}, 0xEEFFFFFF, 0, 0);
+                g.restore(); break; }
             case Wpn.SHARD: { // cristal de hielo en triángulo, como el dibujo: punta hacia adelante y caras por dentro
                 g.save(); g.translate(s.x, s.y); g.rotate(a);
                 g.poly(new float[]{12, 0, -7, -8, -7, 8}, 0xEECFEFFF, 0xFF2F8FD8, 1.4f);

@@ -367,6 +367,7 @@ public final class BaseRun implements Terrain.PageSource {
             Shot s = g.shots.get(i);
             if (s.dead || s.wait > 0 || s.owner < 0 || s.w.bubble || s.w.trap || s.w.fan) continue; // la burbuja, la trampa y el ventilador actúan en su propio movimiento
             if (s.w.tornado) { for (Foe f : foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - s.x) < 14 + f.hw && f.y > s.y - 46 && f.top() < s.y) launch(g, f, g.rng.i(2) == 0 ? -1 : 1, s.w.dmg, g.rng.r(6, 11)); continue; }
+            if (s.w.boomer) { for (Foe f : foes) if (f.alive && f.hit(s.x, s.y, 8) && !s.bFoes.contains(f)) { s.bFoes.add(f); hurt(g, f, s.w.dmg); push(f, s.vx, s.w.knock); } continue; } // PLASMA BOOMERANG: atraviesa, una vez por fase
             if (s.w.pillar) { if (s.age % 6 == 1) for (Foe f : foes) if (f.alive && Math.abs(f.x - s.x) < 9 + f.hw && f.y > s.y - 72 && f.top() < s.y + 2) hurt(g, f, s.w.dmg); continue; }
             for (Foe f : foes) if (f.hit(s.x, s.y, 3)) {
                 if (s.w.ice) { freeze(g, f); s.dead = true; }

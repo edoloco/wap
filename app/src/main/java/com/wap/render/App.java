@@ -54,7 +54,7 @@ public final class App {
     final int[][] rSlots = new int[MAX_RIVALS][SLOTS];
     /** Para la pantalla de armas: -1 son las tuyas; 0..3, las de ese rival. */
     int armsFor = -1;
-    int[] eslots() { return armsFor < 0 ? slots : rSlots[armsFor]; }
+    public int[] eslots() { return armsFor < 0 ? slots : rSlots[armsFor]; }
     Bot[] bots = new Bot[0];
     void loadRivals() {
         try {
@@ -993,6 +993,12 @@ public final class App {
         box(g, x + sw + gap, y, mw, rh, DEEP, NAVY, DEEP); txt(g, label, x + wd / 2, y + rh / 2 + 4 * u, fit(label, 12 * u, mw - 8 * u), normal ? CREAM : GOLD, 0); btn(x + sw + gap, y, mw, rh, () -> { reset.run(); save(); });
         box(g, x + wd - sw, y, sw, rh, BLUE, SKY, NAVY); txtS(g, "+", x + wd - sw / 2, y + rh / 2 + 5 * u, 16 * u, CREAM, 0); btn(x + wd - sw, y, sw, rh, () -> { plus.run(); save(); });
     }
+    /** Cuatro armas distintas al azar entre las habilitadas. */
+    public void randomArms() {
+        int[] L = Wpn.enabled(); java.util.List<Integer> pool = new ArrayList<>(); for (int i : L) pool.add(i); java.util.Collections.shuffle(pool, shakeRnd);
+        int[] sl = eslots(); for (int i = 0; i < SLOTS && i < pool.size(); i++) sl[i] = pool.get(i);
+        cur = sl[0]; selSlot = 0; if (armsFor < 0) save(); else saveRivals();
+    }
     void arms(Gfx g) {
         sky(g);
         float m = 12 * u, cw = 200 * u, row = 44 * u, y = 10 * u;
@@ -1005,6 +1011,9 @@ public final class App {
             btn(m, y, cw, row - 5 * u, () -> selSlot = ix); y += row;
         }
         float bx = m, by = H - 48 * u;
+        { float rh2 = Math.min(30 * u, by - y - 4 * u); if (rh2 > 14 * u) { // debajo de las armas elegidas: elegirlas al azar
+            box(g, m, y, cw, rh2, PURPLE, 0xFFB46BFF, 0xFF4A00A8); txtS(g, "ALEATORIO", m + cw / 2, y + rh2 / 2 + 5 * u, Math.min(14 * u, rh2 * .5f), CREAM, 0);
+            btn(m, y, cw, rh2, this::randomArms); } }
         box(g, bx, by, cw, 38 * u, MINT, 0xFF9CF5C9, 0xFF1F8A5B); txtS(g, "LISTO", bx + cw / 2, by + 24 * u, 16 * u, CREAM, 0);
         if (armsFor >= 0) { // rival: puede volver a armas al azar
             float hw = cw / 2 - 2 * u; box(g, bx, by, hw, 38 * u, MINT, 0xFF9CF5C9, 0xFF1F8A5B); txtS(g, "LISTO", bx + hw / 2, by + 24 * u, 12 * u, CREAM, 0);
