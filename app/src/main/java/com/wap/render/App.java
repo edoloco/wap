@@ -748,7 +748,7 @@ public final class App {
     /** Tarjetas claras (hielo, eléctrico): letras oscuras. */
     static boolean lightCard(int e) { return e == Wpn.E_ICE || e == Wpn.E_ELEC; }
     int armsCols() { float a = W - (12 * u + 200 * u + 8 * u) - 12 * u; return Math.max(3, Math.min(5, (int) (a / 54))); }
-    int armsRows() { return Math.max(4, (int) ((H - 6 * u - 30) / 14)); }
+    int armsRows() { return Math.max(3, (int) ((H - 6 * u - 30) / 20)); } // tarjetas más altas: caben dos renglones
     void navArms(int p) {
         int[] L = Wpn.enabled(); int n = L.length, q = 0; for (int k = 0; k < n; k++) if (L[k] == cur) q = k;
         if ((p & Input.RIGHT) != 0) q = (q + 1) % n;
@@ -756,7 +756,7 @@ public final class App {
         int cols = armsCols();
         if ((p & Input.DOWN) != 0) q = Math.min(n - 1, q + cols);
         if ((p & Input.UP) != 0) q = Math.max(0, q - cols);
-        cur = L[q]; armsPage = q / (cols * armsRows()); // la página sigue a la elegida
+        if ((p & (Input.LEFT | Input.RIGHT | Input.UP | Input.DOWN)) != 0) { cur = L[q]; armsPage = q / (cols * armsRows()); } // la página sigue a la elegida solo al moverse con el mando (antes, cada cuadro devolvía a la página 1)
         if ((p & Input.A) != 0) { eslots()[selSlot] = cur; selSlot = (selSlot + 1) % SLOTS; au.play(Audio.PICK); fanTap(cur); }
         if ((p & Input.B) != 0) back();
     }
@@ -1040,8 +1040,10 @@ public final class App {
             else box(g, x, yy, gw - 2, gh - 2, el[0], el[1], el[2]);
             if (eq && !c) { g.rect(x, yy, gw - 2, 2, CREAM); g.rect(x, yy + gh - 4, gw - 2, 2, CREAM); g.rect(x, yy, 2, gh - 2, CREAM); g.rect(x + gw - 4, yy, 2, gh - 2, CREAM); } // equipada: marco claro
             String nm = Wpn.ALL[i].label; int tc = c || lightCard(Wpn.ALL[i].element) ? DEEP : CREAM; float cx = x + (gw - 2) / 2;
-            if (PixelFont.tinyW(nm) <= gw - 6 || nm.indexOf(' ') < 0) PixelFont.tiny(g, nm, cx, yy + (gh - 2) / 2 - 2, tc, 0);
-            else { int sp = nm.lastIndexOf(' ', nm.length() / 2 + 2); if (sp < 0) sp = nm.indexOf(' '); PixelFont.tiny(g, nm.substring(0, sp), cx, yy + (gh - 2) / 2 - 5, tc, 0); PixelFont.tiny(g, nm.substring(sp + 1), cx, yy + (gh - 2) / 2 + 1, tc, 0); }
+            float mid = yy + (gh - 2) / 2f;
+            if (nm.indexOf(' ') < 0) PixelFont.tiny(g, nm, cx, mid - 3, tc, 0); // una palabra: un renglón, centrado
+            else { int sp = nm.indexOf(' '); if (nm.indexOf(' ', sp + 1) > 0) { int best = sp; for (int k = sp; k >= 0; k = nm.indexOf(' ', k + 1)) if (Math.abs(k - nm.length() / 2) < Math.abs(best - nm.length() / 2)) best = k; sp = best; } // dos palabras: una arriba y otra abajo
+                PixelFont.tiny(g, nm.substring(0, sp), cx, mid - 6.5f, tc, 0); PixelFont.tiny(g, nm.substring(sp + 1), cx, mid + .5f, tc, 0); }
             btn(x, yy, gw, gh, () -> { cur = ix; eslots()[selSlot] = ix; selSlot = (selSlot + 1) % SLOTS; fanTap(ix); });
         }
         if (pages > 1) { // páginas: flechas y cuál es

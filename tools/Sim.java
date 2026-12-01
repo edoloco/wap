@@ -734,6 +734,8 @@ public class Sim {
         App q=new App(store,mute);q.seed(9);q.go(App.ARMS);BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g=new J(im);q.draw(g);int[] before=q.eslots().clone();boolean diff=false;
         for(int t=0;t<5&&!diff;t++){q.randomArms();int[] e=q.eslots();java.util.HashSet<Integer> hs=new java.util.HashSet<>();for(int x:e)hs.add(x);diff=hs.size()==4&&!java.util.Arrays.equals(e,before);}
         check(diff,"ALEATORIO elige 4 armas distintas");q.draw(g);ImageIO.write(im,"png",new File(out,"52_armas_aleatorio.png"));
+        {java.lang.reflect.Field fp=App.class.getDeclaredField("armsPage");fp.setAccessible(true);fp.setInt(q,1);for(int t=0;t<20;t++){q.tick();q.draw(g);}check(fp.getInt(q)==1,"la página 2 de armas no vuelve sola a la 1");ImageIO.write(im,"png",new File(out,"52b_armas_pagina2.png"));
+         fp.setInt(q,0);q.draw(g);ImageIO.write(im,"png",new File(out,"52c_armas_pagina1.png"));}
     }
 
     static void tresArmas(String out)throws Exception{
