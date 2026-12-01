@@ -256,7 +256,7 @@ public final class Robot {
     }
     private void jump(World g) {
         if (rope != 0) { rope = 0; return; }
-        float k = goo ? .45f : wet ? .62f : 1; // en el agua, misma altura pero más lento; en POISON WATER saltitos cortos
+        float k = goo ? .55f : wet ? .62f : 1; // en el agua, misma altura pero más lento; en POISON WATER saltitos cortos
         if ((grounded || coyote > 0) && slideT == 0) { vy = -JUMP * k; jumping = true; grounded = false; coyote = 0; g.fx(Fx.JUMP, px, py, 0, 0); }
         else if (!grounded && airJumps > 0 && slideT == 0) { airJumps--; vy = -AIR_JUMP * k; jumping = true; rollT = 24; g.fx(Fx.JUMP, px, py - 20, 2, 0); } // doble salto
     }
@@ -380,7 +380,7 @@ public final class Robot {
         } else {
             if (h != STAND_H && free(t, px, py, STAND_H)) h = STAND_H;
             float fast = (in & Input.X) != 0 && dir != 0 && h == STAND_H ? RUN_FAST : 1; // X mantenido + dirección: correr
-            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? .18f : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
+            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? (grounded ? .05f : .55f) : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
             if (wallLock > 0) wallLock--;
             else if (dir != 0 && rope == 0) facing = dir;
             if (rope < 2 && wallLock == 0) {

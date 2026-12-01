@@ -179,6 +179,15 @@ public final class Renderer {
             case Fx.FIRE: // madera: 0 se prende, 1 la apagan (vapor), 2 se consumió (humo)
                 for (int i = 0; i < (f.a == 0 ? 4 : 6); i++) { P p = f.a == 0 ? part(EMBER, f.x, f.y, (r.nextFloat() - .5f) * 1.5f, -1 - r.nextFloat(), 18, 1.2f, 0xFFFF8A2A) : part(SMOKE, f.x + (r.nextFloat() - .5f) * 12, f.y - 4, (r.nextFloat() - .5f) * .5f, -.5f - r.nextFloat() * .5f, 34, 2.6f, f.a == 1 ? 0x99E8EEF2 : 0x88383838); p.g = 0; }
                 break;
+            case Fx.QUAKE: // EARTHQUAKE: 0 tiembla todo, 1 bota a un rival
+                if (f.a == 1) { RobotArt.View v = view(f.who); v.label = "¡TEMBLOR!"; v.labelT = LABEL; }
+                else { if (!reduceMotion) shake = 14; for (int i = 0; i < 30; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 640, f.y - r.nextFloat() * 4, (r.nextFloat() - .5f) * 1.5f, -r.nextFloat() * 1.2f, 30 + r.nextInt(20), 3, 0x88A8A098); p.g = 0; } }
+                break;
+            case Fx.ROCKS: { // la roca se rompe en piedritas grises (adorno) y polvo
+                int n = (int) (8 + 6 * f.a);
+                for (int i = 0; i < n; i++) { float an = -1.57f + (r.nextFloat() - .5f) * 2.8f, v = 1 + r.nextFloat() * 2.8f; P p = part(SQUARE, f.x, f.y - 2, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 26 + r.nextInt(18), 1.4f + r.nextFloat() * 1.6f * f.a, r.nextInt(3) == 0 ? 0xFF5E6068 : r.nextBoolean() ? 0xFF8E9096 : 0xFFB4B6BC); p.g = .2f; }
+                for (int i = 0; i < 4; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 16, f.y - 2, (r.nextFloat() - .5f), -.4f, 26, 3.5f, 0x889A9A9E); p.g = 0; }
+                if (!reduceMotion) shake = Math.min(14, shake + 2 * f.a); break; }
             case Fx.STEAM: for (int i = 0; i < (f.a == 1 ? 14 : 3); i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 30, f.y - r.nextFloat() * 8, (r.nextFloat() - .5f) * .8f, -.5f - r.nextFloat() * .8f, 34, 2.6f + r.nextFloat() * 2, 0x99F4F8FC); p.g = 0; } break; // vapor del ICE WALL
             case Fx.POISON: for (int i = 0; i < 40; i++) { float an = r.nextFloat() * 6.28f, v = .6f + r.nextFloat() * 2.4f; P p = part(SQUARE, f.x + (float) Math.cos(an) * 20, f.y + (float) Math.sin(an) * 20, (float) Math.cos(an) * v, (float) Math.sin(an) * v - .6f, 26 + r.nextInt(18), 1 + r.nextFloat(), r.nextInt(3) == 0 ? 0xFFFFD0F6 : 0xFFE03CC8); p.g = .12f; } break; // revienta en pixelitos de agua
             case Fx.SOAK: { RobotArt.View v = view(f.who); v.label = "¡MOJADO!"; v.labelT = LABEL; break; }
@@ -1045,6 +1054,10 @@ public final class Renderer {
                 g.line(x0 + hw * .5f, top + 10, x0 + 3, s.y - 3, 0xFF7FC4F0, 1); g.line(x0 + hw * 1.3f, top + 12, x0 + Shot.WALL_W - 3, s.y - 3, 0xFF7FC4F0, 1);
                 g.rect(x0 + 4, top + 6, 2, s.wallH * .5f, 0x88FFFFFF); break; }
             case Wpn.POISON: break; // se dibuja delante de los robots
+            case Wpn.ROCK: { // roca gris irregular (tamaño propio de cada una)
+                float rr = 8 * s.size; int sd = (int) (s.size * 97); float[] p = new float[18];
+                for (int i = 0; i < 9; i++) { float ra = i * .698f + s.age * .04f, k = .78f + .22f * (((sd * 31 + i * 17) % 10) / 10f); p[2 * i] = s.x + (float) Math.cos(ra) * rr * k; p[2 * i + 1] = s.y + (float) Math.sin(ra) * rr * k; }
+                g.poly(p, 0xFF8E9096, INK, 1.2f); g.circle(s.x - rr * .3f, s.y - rr * .3f, rr * .35f, 0xFFB4B6BC, 0, 0); g.line(s.x - rr * .2f, s.y + rr * .1f, s.x + rr * .4f, s.y + rr * .35f, 0xFF5E6068, 1); break; }
             case Wpn.CUBE: { // ICE THROW: cubo de hielo con caras y brillo
                 float h = Shot.CUBE_HALF;
                 if (s.bPhase == 1) for (int i = 1; i <= 3; i++) g.rect(s.x - h - s.vx * i * .9f, s.y - h - s.vy * i * .9f, h * 2, h * 2, alpha(0xFFBFE6FF, .18f / i)); // estela

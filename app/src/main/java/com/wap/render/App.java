@@ -557,6 +557,8 @@ public final class App {
             case Fx.ZAP: au.play(f.a == 1 ? Audio.BLAST : Audio.ZAP); break;
             case Fx.POWDER: if (f.a == 0) au.play(Audio.PICK); break;
             case Fx.STEAM: if (f.a == 1) au.play(Audio.WIND); break;
+            case Fx.QUAKE: if (f.a == 0) au.play(Audio.BIG); break;
+            case Fx.ROCKS: au.play(Audio.BOOM); break;
             case Fx.POISON: au.play(Audio.WATER); break;
             case Fx.CRUMBLE: au.play(Audio.BOOM); break;
             case Fx.ICE: au.play(f.a == 2 ? Audio.BOOM : Audio.PICK); break;

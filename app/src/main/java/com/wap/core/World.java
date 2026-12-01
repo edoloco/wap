@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 41;
+    public static final int RULES = 42;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -331,6 +331,22 @@ public final class World {
         r.beamT = 3; r.beamX = cx; r.beamY = cy;
     }
     /** ELECTRIC THUNDER: relámpago de largo alcance (unos 330 px) que se corta en el terreno; al primero que toca lo aturde y le quita vida. */
+    /** EARTHQUAKE: tiembla; caen 4 rocas grises (dos por lado, de distintos tamaños) dentro de la vista de quien lo activa,
+     *  y los rivales que estén pisando el suelo en ese rango salen volando. */
+    public static final float QUAKE_R = 320;
+    public void earthquake(Shot s) {
+        Robot o = s.owner >= 0 && s.owner < robots.length ? robots[s.owner] : null; if (o == null) return;
+        fx(Fx.QUAKE, o.px, o.py, 0, s.owner);
+        float[][] rk = {{-1, 90, 1.3f, 0}, {1, 150, .8f, 8}, {-1, 230, .9f, 16}, {1, 280, 1.5f, 24}}; // {lado, distancia, tamaño, espera}
+        int side = o.facing < 0 ? -1 : 1;
+        for (float[] q : rk) {
+            float x = o.px + q[0] * side * (q[1] + rng.r(-15, 15)); int y = o.py - 60, up = 0; while (up < 220 && !t.solid((int) x, y - 1)) { y--; up++; } y += 6; // desde arriba de la vista o bajo el techo
+            Shot r = spawn(s.w.splinter, s.owner, x, y, 0, 0); if (r != null) { r.wait = (int) q[3]; r.size = q[2]; }
+        }
+        for (Robot r : robots) if (r.alive() && r.id != s.owner && r.grounded && Math.abs(r.px - o.px) < QUAKE_R && Math.abs(r.py - o.py) < 160) { // pisando el suelo: el temblor lo bota
+            r.thrownT = 45; r.thrownBy = s.owner; r.vy = -7; r.vx = Math.signum(r.px - o.px + .1f) * 3.5f; r.grounded = false; fx(Fx.QUAKE, r.px, r.py, 1, r.id); }
+        if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - o.px) < QUAKE_R && Math.abs(f.y - o.py) < 160) run.launchFoe(this, f, f.x > o.px ? 1 : -1, 0);
+    }
     /** THUNDERBOLT: dos rayos caen al lado del que lo lanza (adelante y atrás) y luego dos más lejos. */
     public void thunderbolt(Wpn w, int owner, float x, float y, int facing) {
         int[][] at = {{42, 0}, {-42, 0}, {118, 20}, {-118, 20}}; // {distancia, espera}

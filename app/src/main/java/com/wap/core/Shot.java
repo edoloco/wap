@@ -130,6 +130,7 @@ public final class Shot {
         }
         if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - x) < HURR_W / 2 + 10 && f.y > y - h && f.top() < y) g.run.launchFoe(g, f, g.rng.i(2) == 0 ? -1 : 1, w.dmg);
     }
+    public float size = 1; // tamaño propio (rocas del EARTHQUAKE)
     public int held = -1, skip = -1; public boolean foeHeld; // skip: las chispas no vuelven a pegarle al que recibió el rayito de lleno // foeHeld: la burbuja lleva a un enemigo de la base
     public void step(World g) {
         if (wait > 0) { wait--; return; } // cargas del Death Ray que salen después
@@ -146,6 +147,7 @@ public final class Shot {
         if (w.cube) { cubeMove(g); return; }
         if (w.iwall) { wallMove(g); return; }
         if (w.poison) { poisonMove(g); return; }
+        if (w.quake) { g.earthquake(this); dead = true; return; }
         if (w.zap && age % 15 == 1) g.fx(Fx.ZAP, x, y, 0, owner); // suena a electricidad mientras avanza
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas
@@ -179,6 +181,7 @@ public final class Shot {
                 if (w.ice) { g.t.frost((int) x, (int) y, 4); dead = true; return; } // deja escarcha
                 if (w.spike) { x = ox; y = oy; needleAt(g, x, y); dead = true; return; } // ICE SPIKES: al chocar forma la aguja
                 if (w.needle) { x = ox; y = oy; g.frostPowder(x, y, owner); dead = true; return; } // la aguja cae y estalla en polvo blanco
+                if (w.rock) { x = ox; y = oy; g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return; } // la roca se rompe en piedritas
                 if (w.tower != null) { towers(g, ox, oy); dead = true; return; }
                 if (!w.sticky && w.radius == 0) g.hitProp(x, y, w.dmg, vx, vy);
                 if (w.sticky) { stuck = true; x = ox; y = oy; vx = vy = 0; return; }
@@ -239,6 +242,7 @@ public final class Shot {
         if (w.element == Wpn.E_WATER) r.soak(g); // las armas de agua dejan MOJADO
         if (w.element == Wpn.E_FIRE) g.burnChance(r, owner, .3f); // el fuego, al azar, deja quemado
         if (w.spike) { needleAt(g, r.px, r.py - r.h); dead = true; return true; }
+        if (w.rock) { r.damage(g, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -1, owner, x, y); g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
         if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
         if (w.stun > 0 && r.sparkImm > 0) { dead = true; return true; } // de las chispas, una por vez
