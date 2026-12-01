@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 42;
+    public static final int RULES = 43;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -337,7 +337,7 @@ public final class World {
     public void earthquake(Shot s) {
         Robot o = s.owner >= 0 && s.owner < robots.length ? robots[s.owner] : null; if (o == null) return;
         fx(Fx.QUAKE, o.px, o.py, 0, s.owner);
-        float[][] rk = {{-1, 90, 1.3f, 0}, {1, 150, .8f, 8}, {-1, 230, .9f, 16}, {1, 280, 1.5f, 24}}; // {lado, distancia, tamaño, espera}
+        float[][] rk = {{-1, 90, 2.4f, 0}, {1, 150, 1.6f, 8}, {-1, 230, 1.9f, 16}, {1, 280, 2.8f, 24}}; // {lado, distancia, tamaño, espera}
         int side = o.facing < 0 ? -1 : 1;
         for (float[] q : rk) {
             float x = o.px + q[0] * side * (q[1] + rng.r(-15, 15)); int y = o.py - 60, up = 0; while (up < 220 && !t.solid((int) x, y - 1)) { y--; up++; } y += 6; // desde arriba de la vista o bajo el techo
@@ -346,6 +346,30 @@ public final class World {
         for (Robot r : robots) if (r.alive() && r.id != s.owner && r.grounded && Math.abs(r.px - o.px) < QUAKE_R && Math.abs(r.py - o.py) < 160) { // pisando el suelo: el temblor lo bota
             r.thrownT = 45; r.thrownBy = s.owner; r.vy = -7; r.vx = Math.signum(r.px - o.px + .1f) * 3.5f; r.grounded = false; fx(Fx.QUAKE, r.px, r.py, 1, r.id); }
         if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - o.px) < QUAKE_R && Math.abs(f.y - o.py) < 160) run.launchFoe(this, f, f.x > o.px ? 1 : -1, 0);
+    }
+    /** ELECTRIC ARC: si hay un rival o enemigo cerca y a la vista, el rayo lo alcanza en un arco curvo (30 y aturde); si no, cae como THUNDERBOLT pero azul. */
+    public static final float ARC_R = 300;
+    public void electricArc(Wpn w, int owner, float x, float y, int facing) {
+        float hx = x + facing * 10, hy = y - 30, best = ARC_R; Robot tr = null; BaseRun.Foe tf = null;
+        for (Robot r : robots) if (r.alive() && r.id != owner) { float d = (float) StrictMath.hypot(r.px - hx, r.py - r.h / 2f - hy); if (d < best && sight(hx, hy, r.px, r.py - r.h / 2f)) { best = d; tr = r; } }
+        if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - hx, fy - hy); if (d < best && sight(hx, hy, f.x, fy)) { best = d; tf = f; tr = null; } }
+        if (tr == null && tf == null) { // nada cerca: como THUNDERBOLT, en azul
+            int[][] at = {{42, 0}, {-42, 0}, {118, 20}, {-118, 20}};
+            Wpn tb = ALL_TB != null ? ALL_TB : w;
+            for (int[] a : at) { Shot s = spawn(tb, owner, x + a[0] * facing, y - 40, 0, 0); if (s != null) { s.wait = a[1]; s.alt = true; } }
+            return;
+        }
+        float tx = tr != null ? tr.px : tf.x, ty = tr != null ? tr.py - tr.h / 2f : (tf.y + tf.top()) / 2f;
+        if (tr != null) { tr.damage(this, w.dmg, Math.signum(tx - hx + .1f) * w.knock, -1.5f, owner, tx, ty); tr.stunT = Math.max(tr.stunT, Robot.BOLT_STUN); }
+        else { run.hurtAt(this, tf, w.dmg); tf.stunT = Math.max(tf.stunT, Robot.BOLT_STUN); }
+        Fx f = fx(Fx.ARC, hx, hy, 0, owner); f.c = tx; f.d = ty; f.b = facing;
+    }
+    static Wpn ALL_TB; static { int i = Wpn.index("THUNDERBOLT"); ALL_TB = i >= 0 ? Wpn.ALL[i] : null; }
+    /** ¿Se ve (x1, y1) desde (x0, y0)? Sin terreno sólido en el medio. */
+    public boolean sight(float x0, float y0, float x1, float y1) {
+        float d = (float) StrictMath.hypot(x1 - x0, y1 - y0); int n = (int) (d / 4);
+        for (int i = 1; i < n; i++) { float k = i / (float) n; if (t.solid((int) (x0 + (x1 - x0) * k), (int) (y0 + (y1 - y0) * k))) return false; }
+        return true;
     }
     /** THUNDERBOLT: dos rayos caen al lado del que lo lanza (adelante y atrás) y luego dos más lejos. */
     public void thunderbolt(Wpn w, int owner, float x, float y, int facing) {
@@ -358,10 +382,10 @@ public final class World {
         if (run != null) { int ri = run.roomAt(x, s.y); if (ri >= 0) top = Math.max(top, run.rooms.get(ri)[1]); } // en las bases, desde el techo de la habitación
         while (y > top && !t.solid(x, y - 1)) y--; int y0 = y; // desde el techo (o bien arriba)
         y = Math.max(y, (int) s.y - 40); while (y < t.H - 1 && y < s.y + 260 && !t.solid(x, y + 1)) y++;
-        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); burnChance(r, s.owner, .4f); }
+        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); }
         if (run != null) for (int k = y0; k < y; k += 8) if (run.boltFoe(this, x, k, w.dmg)) break;
         explode(x, y, 14, w.dmg * .5f, 6, 1.2f, s.owner);
-        Fx f = fx(Fx.BOLT, x, y0, 0, s.owner); f.c = x; f.d = y; f.b = 1; // b = 1: rayo de fuego
+        Fx f = fx(Fx.BOLT, x, y0, 0, s.owner); f.c = x; f.d = y; f.b = s.alt ? 0 : 2; // b = 2: rayo amarillo (THUNDERBOLT); 0: azul (ELECTRIC ARC)
         fx(Fx.FLASH, x, y, 1, s.owner);
     }
     /** GROUND BENDER: tres pilares de tierra (chico, mediano y grande) que se levantan uno tras otro hacia adelante. */

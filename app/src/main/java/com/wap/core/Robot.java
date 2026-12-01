@@ -198,6 +198,7 @@ public final class Robot {
             else if (w.beam) g.beam(w, id, mx, my, dx, dy);
             else if (w.bolt) g.bolt(w, id, mx, my, dx, dy);
             else if (w.strike) { if (i == 0) g.thunderbolt(w, id, px, py, facing); }
+            else if (w.arc) { if (i == 0) g.electricArc(w, id, px, py, facing); }
             else if (w.bender) { if (i == 0) g.bend(w, id, px, py, facing); }
             else if (w.rain) { Shot sh = g.spawn(w, id, mx, my - 4, facing * (.8f + i * .42f + g.rng.r(0, .3f)), -g.rng.r(9.5f, 11)); if (sh != null) sh.wait = i * w.stagger; } // lluvia: suben y caen en arco, cada uno más lejos
             else { Shot sh = g.spawn(w, id, mx, my, dx * v + (w.grav > .1f ? vx * .4f : 0), dy * v); if (sh != null) sh.wait = i * w.stagger; }
@@ -256,7 +257,7 @@ public final class Robot {
     }
     private void jump(World g) {
         if (rope != 0) { rope = 0; return; }
-        float k = goo ? .55f : wet ? .62f : 1; // en el agua, misma altura pero más lento; en POISON WATER saltitos cortos
+        float k = goo ? .4f : wet ? .62f : 1; // en el agua, misma altura pero más lento; en POISON WATER saltitos cortos
         if ((grounded || coyote > 0) && slideT == 0) { vy = -JUMP * k; jumping = true; grounded = false; coyote = 0; g.fx(Fx.JUMP, px, py, 0, 0); }
         else if (!grounded && airJumps > 0 && slideT == 0) { airJumps--; vy = -AIR_JUMP * k; jumping = true; rollT = 24; g.fx(Fx.JUMP, px, py - 20, 2, 0); } // doble salto
     }
@@ -421,7 +422,7 @@ public final class Robot {
         boolean wasWet = wet; wet = g.wet(py - h * .5f);
         if (wasWet && !wet) soak(g); else if (wet) soakT = 0; // el agua del escenario deja MOJADO al salir
         if (wet != wasWet && Math.abs(vy) > 1.5f) g.fx(Fx.SPLASH, px, g.water, Math.abs(vy), id); // chapuzón
-        if (rope < 2) vy = Math.min(lassoT > 0 ? .7f : wet ? 3.2f : 10, vy + (wet ? GRAV * .4f : GRAV)); // atrapado o en el agua: cae despacio (MOJADO solo camina lento)
+        if (rope < 2) vy = Math.min(lassoT > 0 ? .7f : goo ? .7f : wet ? 3.2f : 10, vy + (goo ? GRAV * .12f : wet ? GRAV * .4f : GRAV)); // POISON WATER: flota, casi no baja // atrapado o en el agua: cae despacio (MOJADO solo camina lento)
         if (wallDir != 0) vy = Math.min(vy, WALL_SLIDE);
         if (vy > 0 && rope < 2 && Math.abs(vx) > 6) vx *= .97f;
         boolean wasGround = grounded; float preVx = vx, preVy = vy;

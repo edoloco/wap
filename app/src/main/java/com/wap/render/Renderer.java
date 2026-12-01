@@ -168,6 +168,10 @@ public final class Renderer {
                     P p = part(BONE, f.x + r.nextFloat() * 16 - 8, f.y + r.nextFloat() * 30 - 15, (float) Math.cos(a) * v, (float) Math.sin(a) * v - 3, 150, 1, INK); p.slot = k;
                 }
                 booms.add(new float[]{f.x, f.y, 36, 0, 0}); break; }
+            case Fx.ARC: { // ELECTRIC ARC: arco curvo azul hasta el blanco (la curva sube y baja como un puente)
+                arcs.add(new float[]{f.x, f.y, f.c, f.d, 14, r.nextInt(1000)}); bolted = 12;
+                for (int i = 0; i < 12; i++) { float an = r.nextFloat() * 6.28f, v = 1 + r.nextFloat() * 3; P p = part(SPARK, f.c, f.d, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 12 + r.nextInt(8), 1, r.nextBoolean() ? 0xFF8FD8FF : 0xFFFFFFFF); p.g = .05f; }
+                booms.add(new float[]{f.c, f.d, 24, 0, 0, 1}); break; }
             case Fx.BOLT: bolts.add(new float[]{f.x, f.y, f.c, f.d, 10, r.nextInt(1000), f.b}); bolted = 12;
                 if (f.b == 1) for (int i = 0; i < 10; i++) { P p = part(EMBER, f.c + (r.nextFloat() - .5f) * 12, f.d - 2, (r.nextFloat() - .5f) * 4, -1 - r.nextFloat() * 3, 20 + r.nextInt(10), 1.4f, r.nextBoolean() ? 0xFFFFB03A : 0xFFFF5A10); p.g = .12f; }
                 break;
@@ -246,7 +250,7 @@ public final class Renderer {
         }
         for (int i = booms.size() - 1; i >= 0; i--) { float[] b = booms.get(i); if (++b[3] > BOOM_T) booms.remove(i); }
         for (int i = beams.size() - 1; i >= 0; i--) if (--beams.get(i)[4] <= 0) beams.remove(i);
-        for (int i = bolts.size() - 1; i >= 0; i--) if (--bolts.get(i)[4] <= 0) bolts.remove(i);
+        for (int i = bolts.size() - 1; i >= 0; i--) if (--bolts.get(i)[4] <= 0) bolts.remove(i); for (int i = arcs.size() - 1; i >= 0; i--) if (--arcs.get(i)[4] <= 0) arcs.remove(i);
         if (bolted > 0) bolted--;
         shake *= .86f;
     }
@@ -545,6 +549,7 @@ public final class Renderer {
             g.glow(b[2], b[3], gs ? 14 : 7, alpha(c, k));
         }
         for (float[] b : bolts) bolt(g, b);
+        for (float[] b : arcs) arc(g, b);
         for (float[] b : booms) boom(g, b);
         world = w;
         for (Shot sh : w.shots) look(g, sh, true);
@@ -799,10 +804,21 @@ public final class Renderer {
         float k = b[4] / 10f; java.util.Random q = new java.util.Random((long) b[5] + (long) b[4] / 3); // cambia de forma cada pocos cuadros
         float x0 = b[0], y0 = b[1], dx = b[2] - b[0], dy = b[3] - b[1], len = (float) Math.hypot(dx, dy); int n = Math.max(3, (int) (len / 14));
         float[] p = new float[(n + 1) * 2]; for (int i = 0; i <= n; i++) { float t = i / (float) n, off = i == 0 || i == n ? 0 : (q.nextFloat() - .5f) * 16; p[2 * i] = x0 + dx * t - dy / Math.max(1, len) * off; p[2 * i + 1] = y0 + dy * t + dx / Math.max(1, len) * off; }
-        boolean fire = b.length > 6 && b[6] == 1; int outer = fire ? 0xFFFF7A1A : 0xFF6FC8FF, core = fire ? 0xFFFFF0B0 : 0xFFFFFFFF, gl = fire ? 0xFFFFB060 : 0xFFBFE8FF;
+        boolean fire = b.length > 6 && b[6] == 1, yel = b.length > 6 && b[6] == 2; int outer = fire ? 0xFFFF7A1A : yel ? 0xFFFFD23A : 0xFF6FC8FF, core = fire ? 0xFFFFF0B0 : yel ? 0xFFFFFBE0 : 0xFFFFFFFF, gl = fire ? 0xFFFFB060 : yel ? 0xFFFFE680 : 0xFFBFE8FF; fire |= yel;
         for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(outer, .45f * k), (fire ? 10 : 7) * k); }
         for (int i = 0; i < n; i++) { g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(core, k), fire ? 3 : 2f); }
         g.glow(b[2], b[3], (fire ? 26 : 18) * k, alpha(gl, k)); g.glow(x0, y0, 10 * k, alpha(gl, k));
+    }
+    final java.util.ArrayList<float[]> arcs = new java.util.ArrayList<>();
+    /** Arco eléctrico azul: curva (bezier) que sube entre los dos puntos, quebrada y que cambia de forma; se apaga en 14 cuadros. */
+    void arc(Gfx g, float[] b) {
+        float k = b[4] / 14f; if (k <= 0) return; java.util.Random q = new java.util.Random((long) b[5] + (long) b[4] / 2 * 7);
+        float x0 = b[0], y0 = b[1], x1 = b[2], y1 = b[3], d = (float) Math.hypot(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 30 - d * .25f; int n = 14; float[] p = new float[(n + 1) * 2];
+        for (int i = 0; i <= n; i++) { float t = i / (float) n, u = 1 - t, j = i == 0 || i == n ? 0 : (q.nextFloat() - .5f) * 10; p[2 * i] = u * u * x0 + 2 * u * t * cx + t * t * x1 + j; p[2 * i + 1] = u * u * y0 + 2 * u * t * cy + t * t * y1 + (q.nextFloat() - .5f) * 8 * (i == 0 || i == n ? 0 : 1); }
+        for (int i = 0; i < n; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(0xFF6FC8FF, .45f * k), 9 * k);
+        for (int i = 0; i < n; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], alpha(0xFFFFFFFF, k), 2.4f);
+        for (int b2 = 0; b2 < 3; b2++) { int i = 2 + q.nextInt(n - 4); g.line(p[2 * i], p[2 * i + 1], p[2 * i] + (q.nextFloat() - .5f) * 26, p[2 * i + 1] + (q.nextFloat() - .3f) * 22, alpha(0xFF8FD8FF, k), 1.3f); } // ramitas
+        g.glow(x1, y1, 22 * k, alpha(0xFFBFE8FF, k)); g.glow(x0, y0, 10 * k, alpha(0xFFBFE8FF, k));
     }
     /** GROUND BENDER: roca gris con matices (pedido del usuario: sin puntos). Caras en bandas diagonales según la posición en el mundo,
      *  y el borde solo donde la roca toca el aire: los pilares que se montan uno sobre otro se ven como una sola pieza. */

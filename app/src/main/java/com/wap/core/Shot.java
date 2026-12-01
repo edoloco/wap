@@ -130,7 +130,7 @@ public final class Shot {
         }
         if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - x) < HURR_W / 2 + 10 && f.y > y - h && f.top() < y) g.run.launchFoe(g, f, g.rng.i(2) == 0 ? -1 : 1, w.dmg);
     }
-    public float size = 1; // tamaño propio (rocas del EARTHQUAKE)
+    public float size = 1; public boolean alt; // size: tamaño propio (rocas del EARTHQUAKE); alt: rayo azul del ELECTRIC ARC
     public int held = -1, skip = -1; public boolean foeHeld; // skip: las chispas no vuelven a pegarle al que recibió el rayito de lleno // foeHeld: la burbuja lleva a un enemigo de la base
     public void step(World g) {
         if (wait > 0) { wait--; return; } // cargas del Death Ray que salen después
@@ -148,6 +148,8 @@ public final class Shot {
         if (w.iwall) { wallMove(g); return; }
         if (w.poison) { poisonMove(g); return; }
         if (w.quake) { g.earthquake(this); dead = true; return; }
+        if (w.rock && wait == 0 && g.t.solid((int) x, (int) (y + 8 * size))) { g.fx(Fx.ROCKS, x, y + 4 * size, size, owner); dead = true; return; } // la roca grande se rompe al tocar el suelo con su borde
+        if (w.rock && wait == 0) { float rr = 8 * size; for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < rr + Robot.HW && y + rr > r.py - r.h && y - rr < r.py) { hitRobot(g, r); return; } } // rocas grandes: pegan con todo su tamaño
         if (w.zap && age % 15 == 1) g.fx(Fx.ZAP, x, y, 0, owner); // suena a electricidad mientras avanza
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas

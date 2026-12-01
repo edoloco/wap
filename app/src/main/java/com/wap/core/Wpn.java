@@ -39,7 +39,7 @@ public final class Wpn {
     public int charge, clip = 1, delay = 20, reload = 100, parts = 1, fuse = 0, look = BULLET;
     public float spread, speed = 10, grav, bounce, drag = 1, accel, dmg, knock = 1, recoil, lob, jitter;
     public int radius, dig;          // radio de explosión (0 = sin explosión) y radio de excavación
-    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe, cube, hopUp, iwall, poison, quake, rock; public int stun;
+    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe, cube, hopUp, iwall, poison, quake, rock, arc; public int stun;
     public Wpn splinter; public int nSplinter, dropEvery, hops, addDirt, trigger, maxBounce, stagger, boomStyle; public float angle;
     Wpn(String n, String d) { name = n; desc = d; label = n; base = n; }
     /** Copia completa (mismo comportamiento) con otro nombre: así se crean armas nuevas. */
@@ -119,7 +119,7 @@ public final class Wpn {
             new Wpn("ELECTRIC THUNDER", "Relámpago de largo alcance: aturde un momento y quita vida").mag(1, 30, 110).shot(1, 0, 0).hit(12, 0, 1).look(BULLET),
             new Wpn("TORNADO GUN", "Mini tornado que corre por el piso y lanza por los aires a quien toca").mag(2, 40, 160).shot(1, 0, 3.2f).phys(0, 0, 1).hit(6, 0, 0).fuse(300).look(TORNADO),
             new Wpn("MISILE RAIN", "Suelta 10 misiles hacia arriba que caen en arco como lluvia").mag(1, 40, 280).shot(10, 0, 10).phys(.22f, 0, 1).boom(18, 14, 16, 1.8f).look(MISSILE),
-            new Wpn("THUNDERBOLT", "Caen dos rayos de fuego al lado tuyo, y luego dos más lejos").mag(1, 40, 200).shot(1, 0, 0).hit(16, 0, 1.5f).look(BULLET),
+            new Wpn("THUNDERBOLT", "Caen dos rayos al lado tuyo, y luego dos más lejos").mag(1, 40, 200).shot(1, 0, 0).hit(16, 0, 1.5f).look(BULLET),
             new Wpn("TSUNAMI", "Ola que corre por el suelo, crece y rompe golpeando con agua").mag(1, 40, 180).shot(1, 0, 3.4f).phys(0, 0, 1).hit(18, 0, 3).fuse(80).look(WAVE),
             new Wpn("GROUND BENDER", "Levanta tres pilares de tierra que lanzan a quien tocan").mag(1, 40, 220).shot(1, 0, 0).hit(12, 0, 2).look(BULLET),
             new Wpn("ACUA BLAST", "Chorro de agua a presión: empuja lejos al rival; se gasta y se recarga").mag(60, 1, 200).shot(2, 4, 11).phys(.05f, 0, .985f).hit(.3f, 0, .7f).fuse(34).look(JET),
@@ -131,17 +131,18 @@ public final class Wpn {
             new Wpn("ICE WALL", "Un pilar de hielo sale del suelo con vapor; al empujarlo se desliza cada vez más rápido").mag(1, 30, 170).shot(1, 0, 0).hit(100, 0, 3).look(IWALL),
             new Wpn("POISON WATER", "Burbuja de agua envenenada que flota; adentro todo es muy lento y quita 5 por segundo").mag(1, 40, 240).shot(1, 0, 1.6f).hit(1, 0, 0).look(POISON),
             new Wpn("EARTHQUAKE", "Tiembla: caen rocas a tu alrededor y los rivales en el suelo salen volando").mag(1, 40, 300).shot(1, 0, 0).hit(10, 0, 0).look(BULLET),
+            new Wpn("ELECTRIC ARC", "Rayo azul: si hay alguien cerca y a la vista lo alcanza en arco (30 y aturde); si no, cae como THUNDERBOLT").mag(1, 40, 480).shot(1, 0, 0).hit(30, 0, 1.5f).look(BULLET),
             new Wpn("ICE SHOTTER", "Cristales de hielo; con tres seguidos el rival se congela").mag(3, 12, 110).shot(1, 0, 9.5f).phys(0, 0, 1).hit(7, 0, .8f).fuse(70).look(SHARD),
             new Wpn("FLAME TOWER", "Bola de fuego que cae y levanta llamas por todo el suelo").mag(2, 40, 170).shot(1, 2, 6).phys(.2f, 0, 1).hit(8, 0, 1).look(FIREBALL).lob(14),
         };
         for (Wpn w : ALL) {
             switch (w.name) {
-                case "FLAME TOWER": case "BOUNCY FIREBALL": case "NAPALM": case "FLAMER": case "THUNDERBOLT": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
+                case "FLAME TOWER": case "BOUNCY FIREBALL": case "NAPALM": case "FLAMER": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
                 case "BOOBLE SEAL": case "TSUNAMI": case "ACUA BLAST": case "POISON WATER": w.element = E_WATER; break;
                 case "FREEZEE FLOW": case "ICE SHOTTER": case "ICE SPIKES": case "ICE THROW": case "ICE WALL": w.element = E_ICE; break;
                 case "GROUND BENDER": case "SPIKEBALLS": case "GRASSHOPPER": case "EARTHQUAKE": w.element = E_EARTH; break;
                 case "FAN": case "TORNADO GUN": case "HURRICANE": w.element = E_WIND; break;
-                case "ELECTRIC THUNDER": case "CRACKLER": case "ELECTRIC SPARK": w.element = E_ELEC; break;
+                case "ELECTRIC THUNDER": case "CRACKLER": case "ELECTRIC SPARK": case "THUNDERBOLT": case "ELECTRIC ARC": w.element = E_ELEC; break;
                 case "PLASMA GUN": case "PLASMA CANNON": case "LASER": case "BOUNCY LASER": case "DEATH RAY": case "ZIMM": case "PROTON RAY": case "ROBOT TRAP": case "HELLRAIDER": case "PLASMA BOOMERANG": w.element = E_PLASMA; break;
                 default: w.element = E_NORMAL;
             }
@@ -170,6 +171,7 @@ public final class Wpn {
             if (w.name.equals("ACUA BLAST")) { w.jet = true; w.impact = true; }
             if (w.name.equals("ICE SHOTTER")) { w.shard = true; w.impact = true; }
             if (w.name.equals("BOUNCY FIREBALL")) { w.maxBounce = 4; w.hopUp = true; w.size = 1.7f; }
+            if (w.name.equals("ELECTRIC ARC")) w.arc = true;
             if (w.name.equals("EARTHQUAKE")) { w.quake = true; w.impact = false; w.splinter = rock; }
             if (w.name.equals("ICE WALL")) { w.iwall = true; w.impact = false; }
             if (w.name.equals("POISON WATER")) { w.poison = true; w.impact = false; }
