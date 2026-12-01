@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 40;
+    public static final int RULES = 41;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -181,6 +181,16 @@ public final class World {
     /** ICE SPIKES: polvo blanco donde cayó la aguja {x, y, edad, dueño}: congela a quien lo toque (no a quien la lanzó). */
     public final ArrayList<int[]> powders = new ArrayList<>(); public static final int POWDER_LIFE = 45, POWDER_R = 26;
     public void frostPowder(float x, float y, int owner) { powders.add(new int[]{(int) x, (int) y, 0, owner}); fx(Fx.POWDER, x, y, 0, owner); }
+    /** POISON WATER: marca quién está dentro de una burbuja (se mueve muy lento) y le quita 5 por segundo; al salir queda MOJADO. */
+    void stepGoo() {
+        for (Robot r : robots) {
+            boolean in = false; Shot by = null;
+            if (r.alive()) for (Shot s : shots) if (s.w.poison && !s.dead && s.owner != r.id) { float dx = r.px - s.x, dy = r.py - r.h / 2f - s.y; if (dx * dx + dy * dy < (Shot.POISON_R + 6) * (Shot.POISON_R + 6)) { in = true; by = s; break; } }
+            if (r.goo && !in && r.alive()) r.soak(this);
+            r.goo = in;
+            if (in && tick % Shot.POISON_TICK == 0) r.damage(this, Shot.POISON_DMG, 0, 0, by.owner, r.px, r.py - r.h); // de a 5 cada segundo
+        }
+    }
     void stepPowders() {
         for (int i = 0; i < powders.size(); i++) { int[] p = powders.get(i);
             if (++p[2] > POWDER_LIFE) { powders.remove(i--); continue; }
@@ -432,6 +442,7 @@ public final class World {
     public void step(int[] in) {
         tick++;
         if (run != null) { in = in.clone(); run.pre(this, in); }
+        stepGoo();
         rAcc += robotRate; while (rAcc >= 1) { rAcc -= 1; for (int i = 0; i < robots.length; i++) { Robot r = robots[i]; int ox = r.px; boolean og = r.grounded; float ovy = r.vy;
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
@@ -472,7 +483,7 @@ public final class World {
         for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy) + 7 * r.cageHits + 11 * r.burnT + Float.floatToIntBits(r.burnMove);
         for (int[] f : fires) h = h * 31 + f[0] * 7 + f[1] * 13 + f[2];
         for (int[] p : powders) h = h * 31 + p[0] * 7 + p[1] * 13 + p[2];
-        for (Robot r : robots) h = h * 31 + (r.whirl != null ? 1 + Float.floatToIntBits(r.whirlY) : 0) + 3 * r.soakT;
+        for (Robot r : robots) h = h * 31 + (r.whirl != null ? 1 + Float.floatToIntBits(r.whirlY) : 0) + 3 * r.soakT + (r.goo ? 5 : 0);
         if (run != null) h = h * 31 + run.hash();
         for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x + 17 * p.solid;
         return h;

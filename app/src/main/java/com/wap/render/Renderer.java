@@ -179,6 +179,8 @@ public final class Renderer {
             case Fx.FIRE: // madera: 0 se prende, 1 la apagan (vapor), 2 se consumió (humo)
                 for (int i = 0; i < (f.a == 0 ? 4 : 6); i++) { P p = f.a == 0 ? part(EMBER, f.x, f.y, (r.nextFloat() - .5f) * 1.5f, -1 - r.nextFloat(), 18, 1.2f, 0xFFFF8A2A) : part(SMOKE, f.x + (r.nextFloat() - .5f) * 12, f.y - 4, (r.nextFloat() - .5f) * .5f, -.5f - r.nextFloat() * .5f, 34, 2.6f, f.a == 1 ? 0x99E8EEF2 : 0x88383838); p.g = 0; }
                 break;
+            case Fx.STEAM: for (int i = 0; i < (f.a == 1 ? 14 : 3); i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 30, f.y - r.nextFloat() * 8, (r.nextFloat() - .5f) * .8f, -.5f - r.nextFloat() * .8f, 34, 2.6f + r.nextFloat() * 2, 0x99F4F8FC); p.g = 0; } break; // vapor del ICE WALL
+            case Fx.POISON: for (int i = 0; i < 40; i++) { float an = r.nextFloat() * 6.28f, v = .6f + r.nextFloat() * 2.4f; P p = part(SQUARE, f.x + (float) Math.cos(an) * 20, f.y + (float) Math.sin(an) * 20, (float) Math.cos(an) * v, (float) Math.sin(an) * v - .6f, 26 + r.nextInt(18), 1 + r.nextFloat(), r.nextInt(3) == 0 ? 0xFFFFD0F6 : 0xFFE03CC8); p.g = .12f; } break; // revienta en pixelitos de agua
             case Fx.SOAK: { RobotArt.View v = view(f.who); v.label = "¡MOJADO!"; v.labelT = LABEL; break; }
             case Fx.WHIRL: // HURRICANE: 0 se levanta (polvo), 1 ráfaga, 2 atrapó a alguien
                 if (f.a == 2) { RobotArt.View v = view(f.who); v.label = "¡AL AIRE!"; v.labelT = LABEL; }
@@ -503,6 +505,7 @@ public final class Renderer {
         }
         for (Shot s : w.shots) if (s.w.bubble && !s.dead) bubble(g, s, w); // las burbujas van delante de quien atrapan
         for (Robot o : w.robots) if (o.caged != null && o.alive()) cage(g, o, w.tick); // ROBOT TRAP: esfera de energía alrededor del atrapado
+        for (Shot s : w.shots) if (s.w.poison && !s.dead) poisonBlob(g, s); // POISON WATER: delante de quien está adentro
         woodCracks(g, w);
         water(g, w, x0, y0);
         for (P p : ps) {
@@ -898,6 +901,15 @@ public final class Renderer {
         for (int i = 0; i < r.cageHits; i++) { float a = i * 2.4f; g.line(cx + (float) Math.cos(a) * R * .55f, cy + (float) Math.sin(a) * R * .55f, cx + (float) Math.cos(a) * R, cy + (float) Math.sin(a) * R, 0xFFFFFFFF, 1); } // grietas: cuánto falta para salir
     }
     static int boomColor(Shot s) { int c = s.owner >= 0 && s.owner < RobotArt.COLOR.length ? RobotArt.COLOR[s.owner] : 0xFFB04FD8; return mix(c, 0xFFFFFFFF, .25f); }
+    /** POISON WATER: cuerpo de agua magenta y traslúcido que se deforma y vuelve a ser redondo, como agua en el espacio. */
+    void poisonBlob(Gfx g, Shot s) {
+        int n = 24; float[] p = new float[n * 2], q = new float[n * 2]; float t = s.age, R = Shot.POISON_R, wob = .5f + .5f * (float) Math.sin(t * .045f); // a ratos casi redonda
+        for (int i = 0; i < n; i++) { float a = i * 6.2832f / n, rr = R * (1 + wob * (.13f * (float) Math.sin(3 * a + t * .09f) + .08f * (float) Math.sin(5 * a - t * .13f) + .05f * (float) Math.sin(2 * a + t * .05f)));
+            p[2 * i] = s.x + (float) Math.cos(a) * rr; p[2 * i + 1] = s.y + (float) Math.sin(a) * rr * (1 - .06f * wob); q[2 * i] = s.x + (float) Math.cos(a) * rr * .7f - 4; q[2 * i + 1] = s.y + (float) Math.sin(a) * rr * .7f - 5; }
+        g.poly(p, 0x55E03CC8, 0xCCF27AE6, 1.6f); g.poly(q, 0x22FFB8F4, 0, 0);
+        g.circle(s.x - R * .35f, s.y - R * .4f, 4, 0x99FFFFFF, 0, 0); g.circle(s.x - R * .15f, s.y - R * .55f, 1.8f, 0xAAFFFFFF, 0, 0); // brillo
+        for (int i = 0; i < 4; i++) { float a = t * .03f + i * 1.6f, rr = R * (.2f + .15f * i); g.circle(s.x + (float) Math.cos(a) * rr, s.y + (float) Math.sin(a * 1.3f) * rr, 1.6f, 0x88FFD0F6, 0, 0); } // burbujitas adentro
+    }
     void bubble(Gfx g, Shot s, World w) {
         Robot r = s.held >= 0 ? w.robots[s.held] : null; int hits = r != null ? r.bubbleHits : 0;
         float rad = r != null ? Shot.BUBBLE_R + (float) Math.sin(s.age * .2f) * 1.2f : 9 + (float) Math.sin(s.age * .3f) * .8f, sh = hits > 0 ? (float) Math.sin(s.age * 1.7f) * hits * .25f : 0;
@@ -1024,6 +1036,15 @@ public final class Renderer {
             case Wpn.HURRI: hurricane(g, s); break;
             case Wpn.BLASER: { float n = Math.max(1, (float) Math.hypot(s.vx, s.vy)), ux = s.vx / n, uy = s.vy / n; // BOUNCY LASER: barra pareja, como el Gemini Laser
                 g.line(s.x - ux * 24, s.y - uy * 24, s.x + ux * 2, s.y + uy * 2, 0xFF2E9A1E, 6.5f); g.line(s.x - ux * 24, s.y - uy * 24, s.x + ux * 2, s.y + uy * 2, 0xFF8CFF6A, 4.5f); break; }
+            case Wpn.IWALL: { if (s.wallH <= 0) break; // ICE WALL: pilar de hielo, mismo estilo que el cubo de ICE THROW
+                float hw = Shot.WALL_W / 2f, top = s.y - s.wallH, x0 = s.x - hw;
+                if (s.bPhase == 1) for (int i = 1; i <= 3; i++) g.rect(x0 - s.vx * i * 1.2f, top, Shot.WALL_W, s.wallH, alpha(0xFFBFE6FF, .16f / i)); // estela
+                g.rrect(x0, top, Shot.WALL_W, s.wallH, 3, 0xEECBEBFF, 0xFF2F8FD8, 1.6f);
+                g.poly(new float[]{x0 + 2, top + 2, x0 + Shot.WALL_W - 2, top + 2, x0 + hw * 1.3f, top + 12, x0 + hw * .5f, top + 10}, 0xCCFFFFFF, 0, 0);
+                for (int i = 0; i < 3; i++) { float yy = top + 14 + i * (s.wallH - 18) / 3f; g.line(x0 + 3, yy + 8, x0 + Shot.WALL_W - 4, yy, 0xFF7FC4F0, 1); } // caras
+                g.line(x0 + hw * .5f, top + 10, x0 + 3, s.y - 3, 0xFF7FC4F0, 1); g.line(x0 + hw * 1.3f, top + 12, x0 + Shot.WALL_W - 3, s.y - 3, 0xFF7FC4F0, 1);
+                g.rect(x0 + 4, top + 6, 2, s.wallH * .5f, 0x88FFFFFF); break; }
+            case Wpn.POISON: break; // se dibuja delante de los robots
             case Wpn.CUBE: { // ICE THROW: cubo de hielo con caras y brillo
                 float h = Shot.CUBE_HALF;
                 if (s.bPhase == 1) for (int i = 1; i <= 3; i++) g.rect(s.x - h - s.vx * i * .9f, s.y - h - s.vy * i * .9f, h * 2, h * 2, alpha(0xFFBFE6FF, .18f / i)); // estela

@@ -60,6 +60,53 @@ public final class Shot {
             if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < hc + f.hw && f.y > y - hc && f.top() < y + hc) { g.run.hurtAt(g, f, w.dmg); shatter(g); return; }
         }
     }
+    /** ICE WALL: pilar de hielo (26 × 72) que sale del suelo con vapor y es sólido. Tiene física: cae y se desliza.
+     *  Al empujarlo arranca y acelera solo hasta la velocidad del ICE THROW; contra una pared se rompe; a un rival lo golpea (100) y se rompe. */
+    public static final int WALL_W = 26, WALL_H = 72, WALL_LIFE = 600; public static final float WALL_ACC = .25f;
+    public int wallH; float wpx, wpy; int wph = -1;
+    public void wallPaint(World g, boolean on) {
+        int x0 = Math.round(on ? x : wpx) - WALL_W / 2, b = Math.round(on ? y : wpy), hh = on ? wallH : wph; if (hh <= 0) return;
+        for (int yy = b - hh; yy < b; yy++) for (int xx = x0; xx < x0 + WALL_W; xx++) { int k = g.t.at(xx, yy); if (on) { if (k == 0 || k == Terrain.DEBRIS || k == Terrain.DECOR) g.t.set(xx, yy, Terrain.KINETIC); } else if (k == Terrain.KINETIC) g.t.set(xx, yy, 0); }
+        if (on) { wpx = x; wpy = y; wph = wallH; }
+    }
+    void wallMove(World g) {
+        if (age == 1) { Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; int f = o != null && o.facing < 0 ? -1 : 1;
+            if (o != null) { x = o.px + f * (Robot.HW + WALL_W / 2 + 10); y = o.py - 30; }
+            int n = 0; while (n < 200 && !g.t.solid((int) x, (int) y + 1)) { y++; n++; } while (g.t.solid((int) x, (int) y) && n-- > -60) y--; y += 1; // base en el suelo
+            vx = vy = 0; held = -1; bPhase = 0; g.fx(Fx.STEAM, x, y, 1, owner); }
+        if (age > WALL_LIFE) { wallPaint(g, false); dead = true; g.fx(Fx.ICE, x, y - WALL_H / 2f, 2, owner); g.fx(Fx.STEAM, x, y, 0, owner); return; }
+        wallPaint(g, false);
+        if (wallH < WALL_H) { wallH = Math.min(WALL_H, wallH + 6); if (age % 3 == 0) g.fx(Fx.STEAM, x, y, 0, owner);
+            for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < WALL_W / 2 + Robot.HW && r.py > y - wallH - 3 && r.py - r.h < y) r.py = Math.round(y - wallH); } // lo sube encima
+        int hw = WALL_W / 2;
+        if (!g.t.solid((int) x - hw + 2, (int) y) && !g.t.solid((int) x + hw - 2, (int) y)) { vy = Math.min(8, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) y)) { vy = 0; break; } y++; } } else vy = 0; // cae
+        if (bPhase == 0) { // quieto: lo empujan caminando contra él
+            for (Robot r : g.robots) { if (!r.alive() || r.py <= y - wallH + 2 || r.py - r.h >= y) continue; float d = r.px - x;
+                boolean pushR = d < 0 && -d <= hw + Robot.HW + 2 && (r.prev & Input.RIGHT) != 0, pushL = d > 0 && d <= hw + Robot.HW + 2 && (r.prev & Input.LEFT) != 0;
+                if (pushR || pushL) { vx = pushR ? 1.5f : -1.5f; bPhase = 1; held = r.id; g.fx(Fx.ICE, x, y - WALL_H / 2f, 0, r.id); break; } }
+        } else { // deslizándose: acelera hasta la velocidad del ICE THROW
+            vx = Math.signum(vx) * Math.min(CUBE_V, Math.abs(vx) + WALL_ACC); int dir = vx > 0 ? 1 : -1;
+            for (int k = 0; k < (int) Math.ceil(Math.abs(vx)); k++) {
+                float step = Math.min(1, Math.abs(vx) - k), fx2 = x + dir * (hw + step);
+                boolean wall = false; for (int yy = (int) y - wallH + 2; yy < (int) y - 3; yy += 6) if (g.t.solid((int) fx2, yy) && g.t.at((int) fx2, yy) != Terrain.KINETIC) { wall = true; break; }
+                if (wall) { dead = true; g.fx(Fx.ICE, x, y - WALL_H / 2f, 2, held); g.fx(Fx.ICE, x, y - WALL_H / 4f, 2, held); return; }
+                x += dir * step;
+                for (Robot r : g.robots) if (r.alive() && r.id != held && Math.abs(r.px - x) < hw + Robot.HW && r.py > y - wallH && r.py - r.h < y) { r.damage(g, w.dmg, dir * w.knock, -2, held, x, y - 30); dead = true; g.fx(Fx.ICE, x, y - WALL_H / 2f, 2, held); g.fx(Fx.ICE, x, y - WALL_H / 4f, 2, held); return; }
+                if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < hw + f.hw && f.y > y - wallH && f.top() < y) { g.run.hurtAt(g, f, w.dmg); dead = true; g.fx(Fx.ICE, x, y - WALL_H / 2f, 2, held); return; }
+            }
+            for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < hw + Robot.HW && Math.abs(r.py - (y - wallH)) < 4) r.px += Math.round(vx); // lleva al que va encima
+        }
+        wallPaint(g, true);
+    }
+    /** POISON WATER: burbuja de agua envenenada que flota despacio y se deforma; dura 10 s y revienta. Quien está adentro (no quien la lanzó) se mueve muy lento y pierde 5 por segundo. */
+    public static final float POISON_R = 34; public static final int POISON_LIFE = 600, POISON_TICK = 60, POISON_DMG = 5;
+    void poisonMove(World g) {
+        if (age > POISON_LIFE) { dead = true; for (Robot r : g.robots) if (r.goo) { r.goo = false; r.soak(g); } g.fx(Fx.POISON, x, y, 0, owner); return; }
+        float nx = x + vx, ny = y + (float) StrictMath.sin(age * .05f) * .3f;
+        if (!g.t.solid((int) (nx + Math.signum(vx) * POISON_R * .8f), (int) ny)) x = nx; else vx = 0;
+        if (!g.t.solid((int) x, (int) (ny + POISON_R * .8f)) && !g.t.solid((int) x, (int) (ny - POISON_R * .8f))) y = ny;
+        vx *= .985f; vy = 0;
+    }
     void shatter(World g) { dead = true; g.fx(Fx.ICE, x, y, 2, held >= 0 ? held : owner); } // se rompe en píxeles blancos
     /** HURRICANE: tornado grande (4 robots de alto, 3 de ancho) delante de quien lo lanza; se levanta, atrae y eleva a los rivales cercanos. */
     public static final int HURR_LIFE = 210, HURR_GROW = 25; public static final float HURR_H = 4 * Robot.STAND_H, HURR_W = 78;
@@ -97,6 +144,8 @@ public final class Shot {
         if (w.boomer) { boomerMove(g); return; }
         if (w.hurricane) { hurricaneMove(g); return; }
         if (w.cube) { cubeMove(g); return; }
+        if (w.iwall) { wallMove(g); return; }
+        if (w.poison) { poisonMove(g); return; }
         if (w.zap && age % 15 == 1) g.fx(Fx.ZAP, x, y, 0, owner); // suena a electricidad mientras avanza
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas
@@ -243,7 +292,7 @@ public final class Shot {
                     g.fx(Fx.TRAP, x, y, 1, r.id); r.damage(g, TRAP_CATCH, 0, 0, owner, r.px, r.py - 30);
                 }
             }
-            for (Shot o : g.shots) if (o != this && !o.w.trap && o.wait == 0 && !o.dead) {
+            for (Shot o : g.shots) if (o != this && !o.w.trap && !o.w.iwall && !o.w.poison && !o.w.cube && o.wait == 0 && !o.dead) {
                 float dx = x - o.x, dy = y - 8 - o.y, d = (float) StrictMath.hypot(dx, dy);
                 if (d < 14) { o.dead = true; g.fx(Fx.TRAP, o.x, o.y, 2, owner); continue; } // absorbido
                 if (inTrapBeam(o.x, o.y, 0) && d > 1) { o.vx = dx / d * 5; o.vy = dy / d * 5; o.stuck = false; } // el haz lo chupa
