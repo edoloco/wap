@@ -192,7 +192,7 @@ public final class Renderer {
                 for (int i = 0; i < n; i++) { float an = -1.57f + (r.nextFloat() - .5f) * 2.8f, v = 1 + r.nextFloat() * 2.8f; P p = part(SQUARE, f.x, f.y - 2, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 26 + r.nextInt(18), 1.4f + r.nextFloat() * 1.6f * f.a, r.nextInt(3) == 0 ? 0xFF5E6068 : r.nextBoolean() ? 0xFF8E9096 : 0xFFB4B6BC); p.g = .2f; }
                 for (int i = 0; i < 4; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 16, f.y - 2, (r.nextFloat() - .5f), -.4f, 26, 3.5f, 0x889A9A9E); p.g = 0; }
                 if (!reduceMotion) shake = Math.min(14, shake + 2 * f.a); break; }
-            case Fx.STEAM: for (int i = 0; i < (f.a == 1 ? 14 : 3); i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 30, f.y - r.nextFloat() * 8, (r.nextFloat() - .5f) * .8f, -.5f - r.nextFloat() * .8f, 34, 2.6f + r.nextFloat() * 2, 0x99F4F8FC); p.g = 0; } break; // vapor del ICE WALL
+            case Fx.STEAM: for (int i = 0; i < (f.a >= 1 ? 14 : 3); i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 30, f.y - r.nextFloat() * 8, (r.nextFloat() - .5f) * .8f, -.5f - r.nextFloat() * .8f, 34, 2.6f + r.nextFloat() * 2, f.a == 2 ? 0x998A3CC4 : 0x99F4F8FC); p.g = 0; } break; // vapor del ICE WALL (2: morado del TOXIC FOG)
             case Fx.POISON: for (int i = 0; i < 40; i++) { float an = r.nextFloat() * 6.28f, v = .6f + r.nextFloat() * 2.4f; P p = part(SQUARE, f.x + (float) Math.cos(an) * 20, f.y + (float) Math.sin(an) * 20, (float) Math.cos(an) * v, (float) Math.sin(an) * v - .6f, 26 + r.nextInt(18), 1 + r.nextFloat(), r.nextInt(3) == 0 ? 0xFFFFD0F6 : 0xFFE03CC8); p.g = .12f; } break; // revienta en pixelitos de agua
             case Fx.SOAK: { RobotArt.View v = view(f.who); v.label = "¡MOJADO!"; v.labelT = LABEL; break; }
             case Fx.WHIRL: // HURRICANE: 0 se levanta (polvo), 1 ráfaga, 2 atrapó a alguien
@@ -519,6 +519,10 @@ public final class Renderer {
         for (Shot s : w.shots) if (s.w.bubble && !s.dead) bubble(g, s, w); // las burbujas van delante de quien atrapan
         for (Robot o : w.robots) if (o.caged != null && o.alive()) cage(g, o, w.tick); // ROBOT TRAP: esfera de energía alrededor del atrapado
         for (Shot s : w.shots) if (s.w.poison && !s.dead) poisonBlob(g, s); // POISON WATER: delante de quien está adentro
+        for (int[] f : w.fogs) { // TOXIC FOG: niebla morada espesa encima de todo: no deja ver lo que hay adentro
+            float k = Math.min(1, Math.min(f[3] / 15f, (World.FOG_LIFE - f[3]) / 40f)); if (k <= 0) continue;
+            for (int i = 0; i < 5; i++) { float a = f[3] * .02f + i * 1.257f + f[0] * .01f, rr = f[2] * (.55f + .12f * (i % 3)); g.circle(f[0] + (float) Math.cos(a) * f[2] * .35f, f[1] + (float) Math.sin(a) * f[2] * .25f, rr, alpha(i % 2 == 0 ? 0xFF5E2380 : 0xFF7A35A0, .78f * k), 0, 0); }
+            g.circle(f[0], f[1], f[2] * .6f, alpha(0xFF4A1A66, .85f * k), 0, 0); }
         woodCracks(g, w);
         water(g, w, x0, y0);
         for (P p : ps) {
@@ -1070,6 +1074,7 @@ public final class Renderer {
                 g.line(x0 + hw * .5f, top + 10, x0 + 3, s.y - 3, 0xFF7FC4F0, 1); g.line(x0 + hw * 1.3f, top + 12, x0 + Shot.WALL_W - 3, s.y - 3, 0xFF7FC4F0, 1);
                 g.rect(x0 + 4, top + 6, 2, s.wallH * .5f, 0x88FFFFFF); break; }
             case Wpn.POISON: break; // se dibuja delante de los robots
+            case Wpn.FOG: for (int i = 0; i < 4; i++) { float fa = s.age * .3f + i * 1.57f; g.circle(s.x - Math.signum(s.vx) * i * 5 + (float) Math.cos(fa) * 3, s.y + (float) Math.sin(fa) * 3, 7 - i, 0xBB8A3CC4, 0, 0); } break; // vapor morado que avanza
             case Wpn.ROCK: { // roca gris irregular (tamaño propio de cada una)
                 float rr = 8 * s.size; int sd = (int) (s.size * 97); float[] p = new float[18];
                 for (int i = 0; i < 9; i++) { float ra = i * .698f + s.age * .04f, k = .78f + .22f * (((sd * 31 + i * 17) % 10) / 10f); p[2 * i] = s.x + (float) Math.cos(ra) * rr * k; p[2 * i + 1] = s.y + (float) Math.sin(ra) * rr * k; }

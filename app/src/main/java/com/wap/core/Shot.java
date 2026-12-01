@@ -148,6 +148,7 @@ public final class Shot {
         if (w.iwall) { wallMove(g); return; }
         if (w.poison) { poisonMove(g); return; }
         if (w.quake) { g.earthquake(this); dead = true; return; }
+        if (w.fog && age % 4 == 0) g.fog(x, y, 20, owner); // el vapor deja niebla por donde pasa
         if (w.rock && wait == 0 && g.t.solid((int) x, (int) (y + 8 * size))) { g.fx(Fx.ROCKS, x, y + 4 * size, size, owner); dead = true; return; } // la roca grande se rompe al tocar el suelo con su borde
         if (w.rock && wait == 0) { float rr = 8 * size; for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < rr + Robot.HW && y + rr > r.py - r.h && y - rr < r.py) { hitRobot(g, r); return; } } // rocas grandes: pegan con todo su tamaño
         if (w.zap && age % 15 == 1) g.fx(Fx.ZAP, x, y, 0, owner); // suena a electricidad mientras avanza
@@ -183,6 +184,7 @@ public final class Shot {
                 if (w.ice) { g.t.frost((int) x, (int) y, 4); dead = true; return; } // deja escarcha
                 if (w.spike) { x = ox; y = oy; needleAt(g, x, y); dead = true; return; } // ICE SPIKES: al chocar forma la aguja
                 if (w.needle) { x = ox; y = oy; g.frostPowder(x, y, owner); dead = true; return; } // la aguja cae y estalla en polvo blanco
+                if (w.fog) { x = ox; y = oy; fogCloud(g); dead = true; return; }
                 if (w.rock) { x = ox; y = oy; g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return; } // la roca se rompe en piedritas
                 if (w.tower != null) { towers(g, ox, oy); dead = true; return; }
                 if (!w.sticky && w.radius == 0) g.hitProp(x, y, w.dmg, vx, vy);
@@ -244,6 +246,7 @@ public final class Shot {
         if (w.element == Wpn.E_WATER) r.soak(g); // las armas de agua dejan MOJADO
         if (w.element == Wpn.E_FIRE) g.burnChance(r, owner, .3f); // el fuego, al azar, deja quemado
         if (w.spike) { needleAt(g, r.px, r.py - r.h); dead = true; return true; }
+        if (w.fog) { fogCloud(g); dead = true; return true; }
         if (w.rock) { r.damage(g, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -1, owner, x, y); g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
         if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
@@ -409,8 +412,11 @@ public final class Shot {
         Shot n = g.spawn(w.splinter, owner, px, yy, 0, 0); if (n != null) n.wait = 14;
         g.fx(Fx.POWDER, px, yy, 1, owner);
     }
+    /** TOXIC FOG: donde choca se abre una nube grande. */
+    void fogCloud(World g) { g.fog(x, y, 44, owner); for (int k = 0; k < 4; k++) g.fog(x + (k % 2 == 0 ? -1 : 1) * 30, y + (k < 2 ? -18 : 14), 30, owner); g.fx(Fx.STEAM, x, y, 2, owner); }
     public void explode(World g) {
         if (w.spike) { needleAt(g, x, y); dead = true; return; }
+        if (w.fog) { fogCloud(g); dead = true; return; }
         dead = true;
         if (w.addDirt > 0) { g.t.addDirt((int) x, (int) y, w.addDirt); g.fx(Fx.CHIPS, x, y, 16, 0); return; }
         if (w.radius > 0) g.explode(x, y, w.radius, w.dmg, w.dig, w.knock, owner, w.boomStyle);
