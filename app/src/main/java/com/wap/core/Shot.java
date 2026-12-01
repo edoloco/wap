@@ -158,7 +158,8 @@ public final class Shot {
         if (w.spike) { needleAt(g, r.px, r.py - r.h); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
         if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
-        if (w.stun > 0) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); g.fx(Fx.ZAP, x, y, 2, owner); dead = true; return true; } // chispa: aturde
+        if (w.stun > 0 && r.sparkImm > 0) { dead = true; return true; } // de las chispas, una por vez
+        if (w.stun > 0) { r.sparkImm = 20; r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); g.fx(Fx.ZAP, x, y, 2, owner); dead = true; return true; } // chispa: aturde
         if (w.shard) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -.5f, owner, x, y); r.iceShard(g, owner); g.fx(Fx.ICE, x, y, 3, owner); dead = true; return true; } // ICE SHOTTER: con 3 se congela
         if (w.lasso) { r.lasso(g, owner); dead = true; return true; }
         if (w.ice) { r.chill(g, owner); dead = true; return true; } // brisa helada: enfría; mucho rato seguido, lo congela

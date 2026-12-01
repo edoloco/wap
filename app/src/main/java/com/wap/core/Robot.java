@@ -37,7 +37,7 @@ public final class Robot {
     /** ROBOT TRAP: atrapado en la trampa (se libera apretando botones) y un rato inmune después de salir. */
     public Shot caged; public int cageHits, cageImm;
     /** HURRICANE: dando vueltas dentro del tornado mientras sube; arriba sale disparado. */
-    public Shot whirl; public float whirlY, whirlA;
+    public Shot whirl; public float whirlY, whirlA; public int sparkImm; // sparkImm: tras una chispa, 1/3 s sin recibir otra
     public void unwhirl(World g, Shot s) { whirl = null; thrownT = 60; thrownBy = s.owner; vx = (g.rng.i(2) == 0 ? -1 : 1) * g.rng.r(4, 7); vy = -g.rng.r(6, 9); }
     /** QUEMADO: burnT = tiempo que le queda ardiendo (pierde 1 cada BURN_TICK); burnMove = cuánto se ha movido o saltado (con BURN_OUT se apaga). */
     public int burnT, burnBy = -1; public float burnMove;
@@ -282,7 +282,7 @@ public final class Robot {
             in = 0; vx *= .9f;
         } else if (chill > 0) chill = Math.max(0, chill - .8f);
         if (iceImm > 0) iceImm--;
-        if (cageImm > 0) cageImm--;
+        if (cageImm > 0) cageImm--; if (sparkImm > 0) sparkImm--;
         if (whirl != null && deadT == 0) {
             if (whirl.dead) unwhirl(g, whirl);
             else { whirlA += .35f; whirlY -= 2.4f; float top = whirl.y - whirl.hurrH() + h;
