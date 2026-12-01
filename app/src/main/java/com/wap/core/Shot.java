@@ -36,10 +36,10 @@ public final class Shot {
     void cubeMove(World g) {
         float hc = CUBE_HALF;
         if (age == 1) { Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; int f = o != null && o.facing < 0 ? -1 : 1;
-            if (o != null) { x = o.px + f * (Robot.HW + hc + 6); y = o.py - hc - 1; } if (g.t.solid((int) x, (int) y)) { x = o != null ? o.px : x; } vx = vy = 0; held = -1; bPhase = 0; g.fx(Fx.ICE, x, y, 1, owner); }
+            if (o != null) { x = o.px + f * (Robot.HW + hc + 6); y = o.py - o.h / 2f; } if (g.t.solid((int) x, (int) y)) { x = o != null ? o.px : x; } vx = vy = 0; held = -1; bPhase = 0; g.fx(Fx.ICE, x, y, 1, owner); }
         if (bPhase == 0) { // quieto: cae y espera que lo empujen
             if (age > CUBE_IDLE) { shatter(g); return; }
-            if (!g.t.solid((int) (x - hc + 2), (int) (y + hc + 1)) && !g.t.solid((int) (x + hc - 2), (int) (y + hc + 1))) { vy = Math.min(8, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) (y + hc + 1))) { vy = 0; break; } y++; } } else vy = 0;
+ // queda suspendido en el aire: se puede empujar en las 4 direcciones
             for (Robot r : g.robots) {
                 if (!r.alive() || Math.abs(r.px - x) > hc + Robot.HW + 2 || r.py < y - hc - 1 || r.py - r.h > y + hc + 1) continue;
                 int dx = 0, dy = 0; float sx = Math.signum(x - r.px);
@@ -140,6 +140,7 @@ public final class Shot {
                     if (hy || !hx) { vy = -vy * w.bounce; dy = -dy; }
                     if (w.hops > 0) { g.explode(x, y, w.radius, w.dmg, w.dig, w.knock, owner); if (++hops >= w.hops) { dead = true; return; } vy = Math.min(vy, -4.5f); }
                     if (w.maxBounce > 0 && ++hops >= w.maxBounce) { explode(g); return; }
+                    if (w.hopUp && hy) { vy = Math.min(vy, -4.6f); g.fx(Fx.FIRE, x, y + 2, 0, owner); } // BOUNCY FIREBALL: cada rebote salta parejo y suelta chispas
                     if (Math.abs(vy) < .5f && Math.abs(vx) < .3f) { vx = vy = 0; }
                     return;
                 }

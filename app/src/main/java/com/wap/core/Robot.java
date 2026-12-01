@@ -56,6 +56,8 @@ public final class Robot {
     }
     /** MOJADO: 4 s; lo dan las armas de agua y salir de un cuerpo de agua. Apaga el fuego y mientras dura no se quema. */
     public int soakT; public static final int SOAK_T = 240;
+    /** En el agua del nivel o MOJADO: se mueve como en el agua (más lento, cae despacio). */
+    public boolean slow() { return wet || soakT > 0; }
     public void soak(World g) { if (!alive()) return; if (soakT == 0) g.fx(Fx.SOAK, px, py - h / 2f, 0, id); soakT = SOAK_T; douse(g); }
     public void douse(World g) { if (burnT == 0) return; burnT = 0; burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 1, id); }
     /** FREEZEE FLOW: frío acumulado; al llegar a FREEZE queda en un cubo de hielo (frozenT) que se rompe con 7 disparos. */
@@ -253,7 +255,7 @@ public final class Robot {
     }
     private void jump(World g) {
         if (rope != 0) { rope = 0; return; }
-        float k = wet ? .62f : 1; // en el agua, misma altura pero más lento
+        float k = slow() ? .62f : 1; // en el agua o MOJADO, misma altura pero más lento
         if ((grounded || coyote > 0) && slideT == 0) { vy = -JUMP * k; jumping = true; grounded = false; coyote = 0; g.fx(Fx.JUMP, px, py, 0, 0); }
         else if (!grounded && airJumps > 0 && slideT == 0) { airJumps--; vy = -AIR_JUMP * k; jumping = true; rollT = 24; g.fx(Fx.JUMP, px, py - 20, 2, 0); } // doble salto
     }
@@ -377,7 +379,7 @@ public final class Robot {
         } else {
             if (h != STAND_H && free(t, px, py, STAND_H)) h = STAND_H;
             float fast = (in & Input.X) != 0 && dir != 0 && h == STAND_H ? RUN_FAST : 1; // X mantenido + dirección: correr
-            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (wet ? .65f : 1); // en el agua se avanza más lento
+            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento
             if (wallLock > 0) wallLock--;
             else if (dir != 0 && rope == 0) facing = dir;
             if (rope < 2 && wallLock == 0) {
@@ -418,7 +420,7 @@ public final class Robot {
         boolean wasWet = wet; wet = g.wet(py - h * .5f);
         if (wasWet && !wet) soak(g); else if (wet) soakT = 0; // el agua del escenario deja MOJADO al salir
         if (wet != wasWet && Math.abs(vy) > 1.5f) g.fx(Fx.SPLASH, px, g.water, Math.abs(vy), id); // chapuzón
-        if (rope < 2) vy = Math.min(lassoT > 0 ? .7f : wet ? 3.2f : 10, vy + (wet ? GRAV * .4f : GRAV)); // atrapado o en el agua: cae despacio
+        if (rope < 2) vy = Math.min(lassoT > 0 ? .7f : slow() ? 3.2f : 10, vy + (slow() ? GRAV * .4f : GRAV)); // atrapado, en el agua o MOJADO: cae despacio
         if (wallDir != 0) vy = Math.min(vy, WALL_SLIDE);
         if (vy > 0 && rope < 2 && Math.abs(vx) > 6) vx *= .97f;
         boolean wasGround = grounded; float preVx = vx, preVy = vy;

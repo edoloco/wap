@@ -39,7 +39,7 @@ public final class Wpn {
     public int charge, clip = 1, delay = 20, reload = 100, parts = 1, fuse = 0, look = BULLET;
     public float spread, speed = 10, grav, bounce, drag = 1, accel, dmg, knock = 1, recoil, lob, jitter;
     public int radius, dig;          // radio de explosión (0 = sin explosión) y radio de excavación
-    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe, cube; public int stun;
+    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe, cube, hopUp; public int stun;
     public Wpn splinter; public int nSplinter, dropEvery, hops, addDirt, trigger, maxBounce, stagger, boomStyle; public float angle;
     Wpn(String n, String d) { name = n; desc = d; label = n; base = n; }
     /** Copia completa (mismo comportamiento) con otro nombre: así se crean armas nuevas. */
@@ -98,6 +98,7 @@ public final class Wpn {
             new Wpn("MINE", "Espera pegada al suelo").mag(3, 26, 200).shot(1, 2, 4.5f).phys(.2f, 0, 1).boom(38, 44, 32, 3.6f).look(MINE).lob(20),
             new Wpn("TRAP", "Parece un bonus de cura").mag(2, 26, 200).shot(1, 2, 4.5f).phys(.2f, 0, 1).boom(32, 36, 26, 3).look(CRATE).lob(20),
             new Wpn("FLAK CANNON", "Revienta en el aire").mag(3, 34, 150).shot(1, 2, 9).boom(14, 8, 12, 1).fuse(34).look(GRENADE).split(shrap, 28),
+            new Wpn("BOUNCY FIREBALL", "Bola de fuego que rebota 3 veces y explota como el NAPALM").mag(1, 40, 200).shot(1, 0, 5).phys(.25f, .9f, 1).boom(24, 12, 20, 2).look(FIREBALL).split(fire, 32),
             new Wpn("NAPALM", "Deja el suelo ardiendo").mag(1, 40, 230).shot(1, 2, 6.5f).phys(.14f, 0, 1).boom(24, 12, 20, 2).look(GRENADE).lob(18).split(fire, 32),
             new Wpn("FLAMER", "Lanzallamas de largo alcance").mag(70, 1, 200).shot(2, 9, 8.5f).phys(-.02f, 0, .97f).hit(1.2f, 3, .06f).fuse(44).look(FLAME),
             new Wpn("ROBOT TRAP", "Cárgala; lista, A con arriba, adelante o abajo elige dónde cae").mag(1, 30, 420).shot(1, 2, 5.5f).phys(.2f, 0, 1).fuse(0).look(TRAP).lob(22),
@@ -131,7 +132,7 @@ public final class Wpn {
         };
         for (Wpn w : ALL) {
             switch (w.name) {
-                case "FLAME TOWER": case "NAPALM": case "FLAMER": case "THUNDERBOLT": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
+                case "FLAME TOWER": case "BOUNCY FIREBALL": case "NAPALM": case "FLAMER": case "THUNDERBOLT": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
                 case "BOOBLE SEAL": case "TSUNAMI": case "ACUA BLAST": w.element = E_WATER; break;
                 case "FREEZEE FLOW": case "ICE SHOTTER": case "ICE SPIKES": case "ICE THROW": w.element = E_ICE; break;
                 case "GROUND BENDER": case "SPIKEBALLS": case "GRASSHOPPER": w.element = E_EARTH; break;
@@ -164,6 +165,7 @@ public final class Wpn {
             if (w.name.equals("HELLRAIDER")) { w.jitter = .05f; w.spread = 7; w.tint = 0xFFB25BFF; } // chispas moradas, enfocadas hacia donde apuntas
             if (w.name.equals("ACUA BLAST")) { w.jet = true; w.impact = true; }
             if (w.name.equals("ICE SHOTTER")) { w.shard = true; w.impact = true; }
+            if (w.name.equals("BOUNCY FIREBALL")) { w.maxBounce = 4; w.hopUp = true; w.size = 1.7f; }
             if (w.name.equals("ICE THROW")) { w.cube = true; w.impact = false; }
             if (w.name.equals("HURRICANE")) { w.hurricane = true; w.impact = false; }
             if (w.name.equals("ICE SPIKES")) { w.spike = true; w.splinter = needle; }
