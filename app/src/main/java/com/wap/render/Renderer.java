@@ -179,6 +179,17 @@ public final class Renderer {
             case Fx.FIRE: // madera: 0 se prende, 1 la apagan (vapor), 2 se consumió (humo)
                 for (int i = 0; i < (f.a == 0 ? 4 : 6); i++) { P p = f.a == 0 ? part(EMBER, f.x, f.y, (r.nextFloat() - .5f) * 1.5f, -1 - r.nextFloat(), 18, 1.2f, 0xFFFF8A2A) : part(SMOKE, f.x + (r.nextFloat() - .5f) * 12, f.y - 4, (r.nextFloat() - .5f) * .5f, -.5f - r.nextFloat() * .5f, 34, 2.6f, f.a == 1 ? 0x99E8EEF2 : 0x88383838); p.g = 0; }
                 break;
+            case Fx.WHIRL: // HURRICANE: 0 se levanta (polvo), 1 ráfaga, 2 atrapó a alguien
+                if (f.a == 2) { RobotArt.View v = view(f.who); v.label = "¡AL AIRE!"; v.labelT = LABEL; }
+                else for (int i = 0; i < (f.a == 0 ? 18 : 6); i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 70, f.y - r.nextFloat() * 6, (r.nextFloat() - .5f) * 3, -r.nextFloat() * 1.5f, 30, 3, 0x88C8C0B0); p.g = 0; }
+                break;
+            case Fx.ZAP: // ELECTRIC SPARK: 0 zumbido al avanzar, 1 impacto de lleno, 2 chispa que aturde
+                for (int i = 0; i < (f.a == 1 ? 18 : f.a == 2 ? 5 : 2); i++) { float an = r.nextFloat() * 6.28f, v = (f.a == 1 ? 2 : 1) + r.nextFloat() * 2; P p = part(SPARK, f.x, f.y, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 10 + r.nextInt(8), 1, r.nextBoolean() ? 0xFFFFE65A : 0xFFFFFFFF); p.g = .05f; }
+                if (f.a == 1) booms.add(new float[]{f.x, f.y, 26, 0, 0, 1});
+                break;
+            case Fx.POWDER: // ICE SPIKES: 0 la aguja estalla en polvo blanco, 1 se forma la aguja
+                for (int i = 0; i < (f.a == 0 ? 30 : 6); i++) { float an = -1.57f + (r.nextFloat() - .5f) * (f.a == 0 ? 3.6f : 6), v = f.a == 0 ? .6f + r.nextFloat() * 2.4f : .5f; P p = part(f.a == 0 && i % 3 == 0 ? DUST : SQUARE, f.x + (r.nextFloat() - .5f) * 10, f.y - 2, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 30 + r.nextInt(20), f.a == 0 && i % 3 == 0 ? 4 : 1.2f, r.nextInt(3) == 0 ? 0xFFBFE8FF : 0xFFFFFFFF); p.g = .03f; }
+                break;
             case Fx.JET: { // ACUA BLAST: el chorro revienta en gotas blancas (solo adorno); a = 1 si dio en alguien
                 float dir = f.b == 0 ? 1 : f.b;
                 for (int i = 0; i < 6; i++) { float a = -1.57f - dir * (.2f + r.nextFloat() * 1.2f), v = 1 + r.nextFloat() * 2.5f;
@@ -260,7 +271,7 @@ public final class Renderer {
                 case Wpn.ORB: c = 0xFF3FD8FF; z = 3; break;
                 case Wpn.PLASMA: c = 0xFFFFC23A; z = 8; break;
                 case Wpn.FIREBALL: c = 0xFFFF7A1A; z = 6; break;
-                case Wpn.SPARK: c = s.w.element == Wpn.E_PLASMA ? 0xFFB25BFF : 0xFFFF9A2A; z = 2; break;
+                case Wpn.SPARK: c = s.w.element == Wpn.E_PLASMA ? 0xFFB25BFF : s.w.element == Wpn.E_ELEC ? 0xFFFFE65A : 0xFFFF9A2A; z = 2; break;
                 case Wpn.SHARD: c = 0xFFCFEFFF; z = 1.4f; break;
                 case Wpn.MISSILE: c = 0xFFFF9A3A; z = 1.6f; if (w.tick % 2 == 0) { P q = part(SMOKE, s.x, s.y, 0, -.1f, 22, 1.4f, 0x40404650); q.g = 0; } break;
                 default: continue;
@@ -501,6 +512,7 @@ public final class Renderer {
         }
         g.additive(true); // de aquí en adelante, luces
         if (w.run != null) baseLights(g, w);
+        for (int[] p : w.powders) { float k = 1 - p[2] / (float) World.POWDER_LIFE; g.glow(p[0], p[1] - 8, World.POWDER_R * (1.1f - .3f * k), alpha(0xFFE8F6FF, .55f * k)); } // polvo que congela
         for (int[] f : w.fires) tongue(g, f[0], f[1] + 3, Math.min(4, 2 + f[2] / 25f) - (float) Math.sin(f[2] * .2f + f[0]) * .4f, f[2], f[0] * 7 + f[1], .5f); // madera ardiendo
         for (int i = 0; i < w.robots.length; i++) { Robot o = w.robots[i]; if (o.burnT > 0 && o.alive()) for (int q = 0; q < 3; q++) { int a = w.tick + q * 9; tongue(g, o.px - 7 + q * 7, o.py - o.h * (.35f + .25f * (q % 2)), 2.2f + .8f * (float) Math.sin(a * .25f), a, i * 31 + q, .55f); } } // QUEMADO: llamitas encima
         for (P p : ps) {
@@ -729,6 +741,9 @@ public final class Renderer {
             case Wpn.PILLAR: tongue(g, s.x, s.y, s.tongueStage(), s.age, (int) s.x, 1); break; // lengua de fuego en 5 etapas, hecha de fuego como el napalm
             case Wpn.JET: break;
             case Wpn.SHARD: g.glow(s.x, s.y, 11, 0x669AD8FF); break;
+            case Wpn.BREEZE: g.glow(s.x, s.y, 10, 0x55CFEFFF); break;
+            case Wpn.ZAP: g.glow(s.x, s.y, 14, 0xAAFFE040); g.glow(s.x, s.y, 6, 0xEEFFFFFF); break;
+            case Wpn.NEEDLE: g.glow(s.x, s.y, 9, 0x449AD8FF); break;
             case Wpn.BOOMER: { int c = boomColor(s); g.glow(s.x, s.y, 16, alpha(c, .7f)); g.glow(s.x, s.y, 7, 0xCCFFFFFF);
                 for (int i = 1; i <= 3; i++) g.glow(s.x - s.vx * i * 1.6f, s.y - s.vy * i * 1.6f, 9 - i * 2, alpha(c, .35f - i * .08f)); break; } // estela de plasma
             case Wpn.PLASMA: g.glow(s.x, s.y, 20 + s.age / 3 % 2 * 2, 0xEEFFC23A); g.glow(s.x, s.y, 9, 0xFFFFF6C0); g.circle(s.x, s.y, 4, 0xFFFFFFFF, 0, 0); break;
@@ -755,7 +770,7 @@ public final class Renderer {
                 break; }
             case Wpn.ORB: g.glow(s.x, s.y, 9, 0xEE3FD8FF); g.circle(s.x, s.y, 2, 0xFFFFFFFF, 0, 0); break;
             case Wpn.NUKE: g.glow(s.x, s.y, 14 + s.age / 4 % 2 * 3, 0xAAFFD040); break;
-            case Wpn.SPARK: { boolean pl = s.w.element == Wpn.E_PLASMA; g.glow(s.x, s.y, 5, pl ? 0xEEA64CFF : 0xEEFF9A2A); g.circle(s.x, s.y, 1, pl ? 0xFFF0DDFF : 0xFFFFF0C0, 0, 0); break; }
+            case Wpn.SPARK: { int e = s.w.element; g.glow(s.x, s.y, e == Wpn.E_ELEC ? 7 : 5, e == Wpn.E_PLASMA ? 0xEEA64CFF : e == Wpn.E_ELEC ? 0xEEFFE040 : 0xEEFF9A2A); g.circle(s.x, s.y, 1.2f, e == Wpn.E_PLASMA ? 0xFFF0DDFF : 0xFFFFF0C0, 0, 0); break; }
             case Wpn.DIRT: g.glow(s.x, s.y, 12, 0xEEB98CFF); g.glow(s.x, s.y, 5, 0xFFFFFFFF); break;
             case Wpn.MINE: if (s.age / 12 % 2 == 0) g.glow(s.x, s.y - 1, 6, 0xEEFF2A2A); break;
             case Wpn.DRONE: { g.glow(s.x, s.y, 12, 0x30FFFFFF); boolean low = s.life > 0 && s.life < 120; if (s.age / (low ? 4 : 10) % 2 == 0) g.glow(s.x, s.y - 4, 5, low ? 0xEEFF3A3A : 0xEE6AFF6A); break; } // luz: verde; roja y rápida si se acaba la batería
@@ -816,6 +831,15 @@ public final class Renderer {
         }
         g.glow(x, y - 2, W + 3, 0xFFFFF0B0); // la base, blanca de caliente
         if (st >= 4) for (int i = 0; i < 3; i++) { float a = ((age + i * 7 + seed) % 20) / 20f; g.glow(x + (float) Math.sin(i * 2.1f + seed + age * .1f) * 4 * sc, y - H - 2 - a * 12 * sc, (4 - a * 3) * sc + 1, alpha(0xFFFF8A1E, 1 - a)); } // chispas sueltas arriba
+    }
+    /** HURRICANE: embudo de viento gris claro, angosto abajo y ancho arriba, con bandas que giran y polvo. */
+    void hurricane(Gfx g, Shot s) {
+        float H = s.hurrH(); if (H < 4) return; int n = 16; float W = Shot.HURR_W / 2, t0 = s.age * .3f;
+        for (int i = n; i >= 0; i--) { float t = i / (float) n, y = s.y - H * t, hw = 8 + (W - 8) * (float) Math.pow(t, .8f), cx = s.x + (float) Math.sin(t * 5 + t0 * .5f) * 6 * t;
+            g.poly(ellipse(cx, y, hw, hw * .2f + 2), alpha(0xFFDCE2E8, .22f + .12f * (i % 2)), alpha(0xFF8C98A6, .7f), 1.2f);
+            float a = t0 + i * .9f; g.line(cx + (float) Math.cos(a) * hw, y + (float) Math.sin(a) * hw * .2f, cx + (float) Math.cos(a + .9f) * hw, y + (float) Math.sin(a + .9f) * hw * .2f, 0xCCFFFFFF, 1.4f); }
+        for (int i = 0; i < 8; i++) { float t = ((s.age * 2 + i * 23) % 100) / 100f, a = s.age * .4f + i * 1.9f, hw = 8 + (W - 8) * t, y = s.y - H * t;
+            g.rect(s.x + (float) Math.cos(a) * hw, y + (float) Math.sin(a) * hw * .2f, 2.5f, 2.5f, i % 2 == 0 ? 0xFF8A6A4A : 0xFF6E6E6E); } // tierra y piedritas que suben girando
     }
     /** TSUNAMI: ola que crece de chica a grande con la cresta enroscada hacia adelante. */
     void wave(Gfx g, Shot s) {
@@ -964,7 +988,7 @@ public final class Renderer {
     }
     static float[] ellipse(float cx, float cy, float rx, float ry) { float[] p = new float[24]; for (int i = 0; i < 12; i++) { double a = i * Math.PI / 6; p[2 * i] = cx + rx * (float) Math.cos(a); p[2 * i + 1] = cy + ry * (float) Math.sin(a); } return p; }
     void shot(Gfx g, Shot s) {
-        if (s.wait > 0) return;
+        if (s.wait > 0 && s.w.look != Wpn.NEEDLE) return;
         Wpn w = s.w; float a = (float) Math.atan2(s.vy, s.vx);
         switch (w.look) {
             case Wpn.ROCKET: g.save(); g.translate(s.x, s.y); g.rotate(a); g.poly(new float[]{-6,-2, 3,-2, 7,0, 3,2, -6,2}, 0xFFFF2A1A, 0, 0); g.poly(new float[]{-6,-2, 3,-2, 5,-1, -6,-1}, 0xFFFF8A6A, 0, 0); g.poly(new float[]{-6,-1.4f, -11,0, -6,1.4f}, 0xFFFFB020, 0, 0); g.restore(); break;
@@ -991,6 +1015,18 @@ public final class Renderer {
             case Wpn.JET: { float k = s.life > 0 && s.w.fuse > 0 ? s.life / (float) s.w.fuse : 1, rad = 2.6f + Math.min(4, s.age * .2f); // gota del chorro: crece al abrirse
                 g.line(s.x - s.vx * 1.3f, s.y - s.vy * 1.3f, s.x, s.y, alpha(0xFF9AD0FF, .8f * k), rad * 1.2f);
                 g.circle(s.x, s.y, rad, alpha(0xFF3F8FE0, .9f * Math.min(1, k * 2)), 0, 0); g.circle(s.x - rad * .3f, s.y - rad * .3f, rad * .45f, alpha(0xFFFFFFFF, Math.min(1, k * 2)), 0, 0); break; }
+            case Wpn.HURRI: hurricane(g, s); break;
+            case Wpn.NEEDLE: { // estalactita de hielo: crece colgando y cae con la punta hacia abajo
+                float k = s.wait > 0 ? 1 - s.wait / 14f : 1, L = 26 * (.3f + .7f * k), hw = 4.5f * (.5f + .5f * k);
+                g.poly(new float[]{s.x - hw, s.y - L * .35f, s.x + hw, s.y - L * .35f, s.x + hw * .5f, s.y + L * .2f, s.x, s.y + L * .65f, s.x - hw * .5f, s.y + L * .2f}, 0xEEE4F6FF, 0xFF2F8FD8, 1.1f);
+                g.line(s.x - hw * .4f, s.y - L * .3f, s.x, s.y + L * .55f, 0xFFFFFFFF, 1); g.line(s.x + hw * .5f, s.y - L * .3f, s.x + hw * .2f, s.y + L * .2f, 0xFF7FC4F0, .8f); break; }
+            case Wpn.BREEZE: for (int i = 0; i < 6; i++) { float an = s.age * .21f + i * 1.047f, rr = 3 + (i % 3) * 2.2f; g.circle(s.x + (float) Math.cos(an) * rr, s.y + (float) Math.sin(an * 1.3f) * rr * .7f, 1.1f + (i % 2) * .5f, i % 3 == 0 ? 0xFFBFE8FF : 0xFFFFFFFF, 0, 0); } break; // brisa helada: puntitos blancos que giran
+            case Wpn.ZAP: { // rayito: un zigzag corto que parpadea
+                float d = Math.signum(s.vx == 0 ? 1 : s.vx); float[] p = new float[12]; int seed = s.age / 2;
+                for (int i = 0; i < 6; i++) { p[2 * i] = s.x - d * (10 - i * 4); p[2 * i + 1] = s.y + (i == 0 || i == 5 ? 0 : ((seed * 7 + i * 13) % 7 - 3)); }
+                for (int i = 0; i < 5; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], 0xFFFFE65A, 2.4f);
+                for (int i = 0; i < 5; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], 0xFFFFFFFF, 1);
+                break; }
             case Wpn.BOOMER: { // bumerán de plasma del color del jugador: dos brazos que giran
                 int c = boomColor(s); g.save(); g.translate(s.x, s.y); g.rotate(s.spin);
                 float[] arm = {-11, -3, 0, -2.5f, 11, -3, 12.5f, 0, 0, 4.5f, -12.5f, 0};

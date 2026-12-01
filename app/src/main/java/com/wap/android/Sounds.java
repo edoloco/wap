@@ -4,10 +4,10 @@ import com.wap.render.Audio;
 import java.io.ByteArrayOutputStream; import java.io.File; import java.io.FileOutputStream; import java.util.Random;
 /** Sonidos sintetizados al iniciar: no hay archivos de audio en la APK. */
 final class Sounds implements Audio {
-    private final SoundPool pool; private final int[] ids = new int[13]; private final long[] lastT = new long[13]; private static final int RATE = 22050;
+    private final SoundPool pool; private final int[] ids = new int[15]; private final long[] lastT = new long[15]; private static final int RATE = 22050;
     Sounds(Context ctx) {
         pool = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
-        float[][] d = {{.09f,.7f,520,140},{.38f,1,120,28},{.9f,1,90,16},{.07f,.25f,300,200},{.12f,.15f,1500,700},{.1f,0,300,620},{.08f,.1f,900,300},{.18f,0,620,1240},{.5f,.8f,180,40},{.04f,0,700,700},{.6f,1,260,22},{1.1f,1,900,300},{.5f,1,1400,400}}; // escopeta estruendosa; agua (ola que rompe); chorro (ACUA BLAST)
+        float[][] d = {{.09f,.7f,520,140},{.38f,1,120,28},{.9f,1,90,16},{.07f,.25f,300,200},{.12f,.15f,1500,700},{.1f,0,300,620},{.08f,.1f,900,300},{.18f,0,620,1240},{.5f,.8f,180,40},{.04f,0,700,700},{.6f,1,260,22},{1.1f,1,900,300},{.5f,1,1400,400},{1.4f,1,0,0},{.28f,1,0,0}}; // viento (HURRICANE); zumbido eléctrico (ELECTRIC SPARK) // escopeta estruendosa; agua (ola que rompe); chorro (ACUA BLAST)
         for (int i = 0; i < d.length; i++) {
             try { File f = new File(ctx.getCacheDir(), "s" + i + ".wav"); try (FileOutputStream o = new FileOutputStream(f)) { o.write(wav(d[i][0], d[i][1], d[i][2], d[i][3], i)); } ids[i] = pool.load(f.getPath(), 1); }
             catch (Exception e) { ids[i] = 0; }
@@ -17,6 +17,17 @@ final class Sounds implements Audio {
         int n = (int) (dur * RATE); Random r = new Random(seed); ByteArrayOutputStream b = new ByteArrayOutputStream(44 + n * 2);
         le(b, 0x46464952, 4); le(b, 36 + n * 2, 4); le(b, 0x45564157, 4); le(b, 0x20746D66, 4); le(b, 16, 4); le(b, 1, 2); le(b, 1, 2); le(b, RATE, 4); le(b, RATE * 2, 4); le(b, 2, 2); le(b, 16, 2); le(b, 0x61746164, 4); le(b, n * 2, 4);
         double ph = 0; float hold = 0;
+        if (seed == 13) { // viento: ruido grave que sube y baja (aullido)
+            float lp = 0;
+            for (int i = 0; i < n; i++) { float t = i / (float) n, env = (float) Math.sin(Math.PI * t), how = .5f + .5f * (float) Math.sin(t * 14 + Math.sin(t * 5) * 2);
+                lp += (r.nextFloat() * 2 - 1 - lp) * (.04f + .08f * how); float v = Math.max(-1, Math.min(1, lp * 5 * env)); le(b, (int) (v * 26000) & 0xFFFF, 2); }
+            return b.toByteArray();
+        }
+        if (seed == 14) { // electricidad: zumbido de 120 Hz cuadrado con chasquidos
+            for (int i = 0; i < n; i++) { float t = i / (float) n, env = t < .05f ? t / .05f : 1 - t * .7f; double ph = i * 120.0 / RATE; float sq = (ph % 1) < .5 ? .5f : -.5f, buzz = sq * (.6f + .4f * (float) Math.sin(i * 2 * Math.PI * 60 / RATE));
+                float crack = r.nextFloat() < .02f ? (r.nextFloat() - .5f) * 1.6f : (r.nextFloat() - .5f) * .25f; float v = Math.max(-1, Math.min(1, (buzz + crack) * env)); le(b, (int) (v * 22000) & 0xFFFF, 2); }
+            return b.toByteArray();
+        }
         if (seed == 11 || seed == 12) { // agua: ruido suavizado que crece y rompe en chapoteo; el chorro es más corto, rápido y brillante
             boolean jet = seed == 12; float lp = 0, lp2 = 0;
             for (int i = 0; i < n; i++) { float t = i / (float) n, at = jet ? .06f : .18f, env = t < at ? t / at : (float) Math.pow(1 - (t - at) / (1 - at), jet ? 2.2 : 1.4), wob = .7f + .3f * (float) Math.sin(t * (jet ? 90 : 40) + Math.sin(t * 13) * 3);

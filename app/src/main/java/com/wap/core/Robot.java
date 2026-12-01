@@ -36,6 +36,9 @@ public final class Robot {
     public Shot bubble; public int bubbleHits;
     /** ROBOT TRAP: atrapado en la trampa (se libera apretando botones) y un rato inmune después de salir. */
     public Shot caged; public int cageHits, cageImm;
+    /** HURRICANE: dando vueltas dentro del tornado mientras sube; arriba sale disparado. */
+    public Shot whirl; public float whirlY, whirlA;
+    public void unwhirl(World g, Shot s) { whirl = null; thrownT = 60; thrownBy = s.owner; vx = (g.rng.i(2) == 0 ? -1 : 1) * g.rng.r(4, 7); vy = -g.rng.r(6, 9); }
     /** QUEMADO: burnT = tiempo que le queda ardiendo (pierde 1 cada BURN_TICK); burnMove = cuánto se ha movido o saltado (con BURN_OUT se apaga). */
     public int burnT, burnBy = -1; public float burnMove;
     public static final int BURN_MAX = 900, BURN_TICK = 15; public static final float BURN_OUT = 300, BURN_JUMP = 75;
@@ -124,7 +127,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; bubble = null; caged = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -280,6 +283,12 @@ public final class Robot {
         } else if (chill > 0) chill = Math.max(0, chill - .8f);
         if (iceImm > 0) iceImm--;
         if (cageImm > 0) cageImm--;
+        if (whirl != null && deadT == 0) {
+            if (whirl.dead) unwhirl(g, whirl);
+            else { whirlA += .35f; whirlY -= 2.4f; float top = whirl.y - whirl.hurrH() + h;
+                px = Math.round(whirl.x + (float) StrictMath.sin(whirlA) * Shot.HURR_W * .3f); py = Math.round(whirlY); vx = vy = 0; rope = 0; grounded = false; facing = StrictMath.cos(whirlA) > 0 ? 1 : -1;
+                if (whirlY <= top) unwhirl(g, whirl); prev = in; return; }
+        }
         if (caged != null && deadT == 0) { // ROBOT TRAP: flota en el haz; cada A o B cuenta; con TRAP_HITS se suelta
             if (caged.dead) caged = null;
             else {

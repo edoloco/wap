@@ -371,6 +371,10 @@ public final class BaseRun implements Terrain.PageSource {
             if (s.w.pillar) { if (s.age % 6 == 1) for (Foe f : foes) if (f.alive && Math.abs(f.x - s.x) < 9 + f.hw && f.y > s.y - 72 && f.top() < s.y + 2) hurt(g, f, s.w.dmg); continue; }
             for (Foe f : foes) if (f.hit(s.x, s.y, 3)) {
                 if (s.w.ice) { freeze(g, f); s.dead = true; }
+                else if (s.w.spike) { s.needleAt(g, f.x, f.top()); s.dead = true; }
+                else if (s.w.zap) { hurt(g, f, s.w.dmg); f.stunT = Math.max(f.stunT, s.w.stun); s.explode(g); }
+                else if (s.w.stun > 0) { hurt(g, f, s.w.dmg); f.stunT = Math.max(f.stunT, s.w.stun); s.dead = true; }
+                else if (s.w.needle) { hurt(g, f, s.w.dmg); g.frostPowder(s.x, s.y, s.owner); s.dead = true; }
                 else if (s.w.shard) { hurt(g, f, s.w.dmg); if (g.tick - f.iceT > Robot.ICE_SHARD_GAP) f.iceN = 0; f.iceT = g.tick; if (++f.iceN >= Robot.ICE_SHARDS) { f.iceN = 0; freeze(g, f); } g.fx(Fx.ICE, s.x, s.y, 3, s.owner); s.dead = true; }
                 else if (s.w.punch) { launch(g, f, s.vx > 0 ? 1 : -1, s.w.dmg, 6); s.dead = true; }
                 else if (s.w.radius > 0) s.explode(g);

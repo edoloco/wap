@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 36;
+    public static final int RULES = 37;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -178,6 +178,17 @@ public final class World {
     // ---------- Fuego: robots quemados y madera que arde
     /** Madera ardiendo: {x, y, edad} sobre un píxel de madera. Quema su trozo de a poco y pasa a los vecinos; agua, hielo y viento la apagan. */
     public final ArrayList<int[]> fires = new ArrayList<>();
+    /** ICE SPIKES: polvo blanco donde cayó la aguja {x, y, edad, dueño}: congela a quien lo toque (no a quien la lanzó). */
+    public final ArrayList<int[]> powders = new ArrayList<>(); public static final int POWDER_LIFE = 45, POWDER_R = 26;
+    public void frostPowder(float x, float y, int owner) { powders.add(new int[]{(int) x, (int) y, 0, owner}); fx(Fx.POWDER, x, y, 0, owner); }
+    void stepPowders() {
+        for (int i = 0; i < powders.size(); i++) { int[] p = powders.get(i);
+            if (++p[2] > POWDER_LIFE) { powders.remove(i--); continue; }
+            for (Robot r : robots) if (r.alive() && r.id != p[3] && Math.abs(r.px - p[0]) < POWDER_R && r.py > p[1] - POWDER_R && r.py - r.h < p[1] + 8) r.chill(this, p[3]);
+            if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.frozenT == 0 && Math.abs(f.x - p[0]) < POWDER_R + f.hw && f.y > p[1] - POWDER_R && f.top() < p[1] + 8) run.freeze(this, f);
+            for (Robot r : robots) if (r.burnT > 0 && Math.abs(r.px - p[0]) < POWDER_R && r.py > p[1] - POWDER_R && r.py - r.h < p[1] + 8) r.douse(this);
+        }
+    }
     public static final int FIRE_MAX = 60, FIRE_BITE = 8, FIRE_SPREAD = 50;
     /** Prende la madera que haya a r píxeles de (x, y), si no hay ya un fuego ahí. */
     public void igniteWood(float x, float y, int r) {
@@ -425,7 +436,7 @@ public final class World {
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
         sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { s.step(this); if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
-        stepBurns();
+        stepBurns(); if (!powders.isEmpty()) stepPowders();
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);
         if (--bonusT <= 0 && bonus.size() < bonusMax && (bonusKinds & 7) != 0) {
             bonusT = (500 + rng.i(400)) * 4 / Math.max(4, bonusMax); // con más premios, salen más seguido
@@ -459,6 +470,8 @@ public final class World {
         for (Prop p : props) h = h * 31 + Float.floatToIntBits(p.hp) + p.x * 17 + p.y * 3;
         for (Robot r : robots) h = h * 31 + r.stunT + 3 * r.thrownT + 5 * Float.floatToIntBits(r.vy) + 7 * r.cageHits + 11 * r.burnT + Float.floatToIntBits(r.burnMove);
         for (int[] f : fires) h = h * 31 + f[0] * 7 + f[1] * 13 + f[2];
+        for (int[] p : powders) h = h * 31 + p[0] * 7 + p[1] * 13 + p[2];
+        for (Robot r : robots) h = h * 31 + (r.whirl != null ? 1 + Float.floatToIntBits(r.whirlY) : 0);
         if (run != null) h = h * 31 + run.hash();
         for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x + 17 * p.solid;
         return h;

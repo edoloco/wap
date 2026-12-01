@@ -1,7 +1,7 @@
 package com.wap.core;
 /** Definición de un arma: cargador, tiempo de recarga y comportamiento del proyectil, al estilo de la tabla de armas de Liero. */
 public final class Wpn {
-    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28, WAVE = 29, JET = 30, SHARD = 31, BOOMER = 32;
+    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28, WAVE = 29, JET = 30, SHARD = 31, BOOMER = 32, HURRI = 33, BREEZE = 34, NEEDLE = 35, ZAP = 36;
     /** name: identificador (no cambia; con él se guardan las armas elegidas). label: nombre que se muestra. */
     public String name, desc = "", label;
     /** Arma original de la que viene (para las creadas en armas.txt; decide, por ejemplo, el sonido). */
@@ -34,12 +34,12 @@ public final class Wpn {
     public static final class Art { public float[][] polys; public int fill, stroke; public float sw; public boolean eo; }
     /** Nombres de los aspectos para armas.txt, en el orden de las constantes BULLET..MISSILE. */
     public static final String[] LOOKS = {"BALA", "COHETE", "GRANADA", "MINA", "FUEGO", "PUAS", "TIERRA", "ORBE", "NUKE", "CHISPA", "CAPSULAS", "LIMON", "PLASMA",
-        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO", "OLA", "CHORRO", "CRISTAL", "BUMERAN"};
+        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO", "OLA", "CHORRO", "CRISTAL", "BUMERAN", "HURACAN", "BRISA", "AGUJA", "RAYITO"};
     public static final int MAX_ART_POINTS = 600;
     public int charge, clip = 1, delay = 20, reload = 100, parts = 1, fuse = 0, look = BULLET;
     public float spread, speed = 10, grav, bounce, drag = 1, accel, dmg, knock = 1, recoil, lob, jitter;
     public int radius, dig;          // radio de explosión (0 = sin explosión) y radio de excavación
-    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer;
+    public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe; public int stun;
     public Wpn splinter; public int nSplinter, dropEvery, hops, addDirt, trigger, maxBounce, stagger, boomStyle; public float angle;
     Wpn(String n, String d) { name = n; desc = d; label = n; base = n; }
     /** Copia completa (mismo comportamiento) con otro nombre: así se crean armas nuevas. */
@@ -74,6 +74,8 @@ public final class Wpn {
         Wpn hop = sub("");
         Wpn flame = sub("llama").shot(1, 0, 0).phys(0, 0, 1).hit(5, 0, .6f).fuse(60).look(PILLAR); flame.pillar = true; flame.impact = false; flame.element = E_FIRE;
         Wpn missile = sub("misil").shot(1, 0, 8.5f).boom(8, 7, 6, 1).look(MISSILE); missile.impact = true;
+        Wpn needle = sub("aguja").shot(1, 0, 0).phys(.3f, 0, 1).hit(100, 0, 1).look(NEEDLE); needle.needle = true; needle.element = E_ICE; // ICE SPIKES: estalactita que cae
+        Wpn spark = sub("chispa").shot(1, 0, 3.6f).phys(.08f, .4f, .96f).hit(10, 0, .3f).fuse(22).look(SPARK); spark.safe = true; spark.stun = Robot.BOLT_STUN; spark.element = E_ELEC; // ELECTRIC SPARK: chispas que aturden
         Wpn mini = sub("minimisil").shot(1, 0, 1.5f).phys(.2f, 0, 1).boom(9, 6, 6, 1).look(MISSILE); mini.impact = true; mini.size = .6f; mini.smoke = true; // MISILE RAIN: los que sueltan al estallar arriba
         ALL = new Wpn[] {
             new Wpn("PLASMA GUN", "Ráfaga de disparos de energía").mag(30, 9, 90).shot(1, 0, 9.5f).hit(5, 4, .5f).look(LEMON),
@@ -120,6 +122,9 @@ public final class Wpn {
             new Wpn("GROUND BENDER", "Levanta tres pilares de tierra que lanzan a quien tocan").mag(1, 40, 220).shot(1, 0, 0).hit(12, 0, 2).look(BULLET),
             new Wpn("ACUA BLAST", "Chorro de agua a presión: empuja lejos al rival; se gasta y se recarga").mag(60, 1, 200).shot(2, 4, 11).phys(.05f, 0, .985f).hit(.3f, 0, .7f).fuse(34).look(JET),
             new Wpn("PLASMA BOOMERANG", "Bumerán de plasma: sale girando, da una vuelta arriba y vuelve a ti").mag(1, 30, 150).shot(1, 0, 7).phys(0, 0, 1).hit(14, 0, 1.5f).look(BOOMER),
+            new Wpn("HURRICANE", "Un tornado grande se levanta delante tuyo y eleva a los rivales cercanos").mag(1, 40, 480).shot(1, 0, 0).hit(100, 0, 0).look(HURRI),
+            new Wpn("ICE SPIKES", "Brisa helada que flota; al chocar forma una aguja de hielo que cae y estalla en polvo que congela").mag(2, 30, 160).shot(1, 3, 3).phys(-.004f, 0, .985f).hit(0, 0, 0).fuse(95).look(BREEZE),
+            new Wpn("ELECTRIC SPARK", "Rayito lento y corto; de lleno quita 100 y suelta chispas que aturden").mag(1, 30, 130).shot(1, 0, 2.6f).phys(0, 0, 1).hit(100, 0, 1).fuse(75).look(ZAP),
             new Wpn("ICE SHOTTER", "Cristales de hielo; con tres seguidos el rival se congela").mag(3, 12, 110).shot(1, 0, 9.5f).phys(0, 0, 1).hit(7, 0, .8f).fuse(70).look(SHARD),
             new Wpn("FLAME TOWER", "Bola de fuego que cae y levanta llamas por todo el suelo").mag(2, 40, 170).shot(1, 2, 6).phys(.2f, 0, 1).hit(8, 0, 1).look(FIREBALL).lob(14),
         };
@@ -127,10 +132,10 @@ public final class Wpn {
             switch (w.name) {
                 case "FLAME TOWER": case "NAPALM": case "FLAMER": case "THUNDERBOLT": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
                 case "BOOBLE SEAL": case "TSUNAMI": case "ACUA BLAST": w.element = E_WATER; break;
-                case "FREEZEE FLOW": case "ICE SHOTTER": w.element = E_ICE; break;
+                case "FREEZEE FLOW": case "ICE SHOTTER": case "ICE SPIKES": w.element = E_ICE; break;
                 case "GROUND BENDER": case "SPIKEBALLS": case "GRASSHOPPER": w.element = E_EARTH; break;
-                case "FAN": case "TORNADO GUN": w.element = E_WIND; break;
-                case "ELECTRIC THUNDER": case "CRACKLER": w.element = E_ELEC; break;
+                case "FAN": case "TORNADO GUN": case "HURRICANE": w.element = E_WIND; break;
+                case "ELECTRIC THUNDER": case "CRACKLER": case "ELECTRIC SPARK": w.element = E_ELEC; break;
                 case "PLASMA GUN": case "PLASMA CANNON": case "LASER": case "BOUNCY LASER": case "DEATH RAY": case "ZIMM": case "PROTON RAY": case "ROBOT TRAP": case "HELLRAIDER": case "PLASMA BOOMERANG": w.element = E_PLASMA; break;
                 default: w.element = E_NORMAL;
             }
@@ -158,6 +163,9 @@ public final class Wpn {
             if (w.name.equals("HELLRAIDER")) { w.jitter = .05f; w.spread = 7; w.tint = 0xFFB25BFF; } // chispas moradas, enfocadas hacia donde apuntas
             if (w.name.equals("ACUA BLAST")) { w.jet = true; w.impact = true; }
             if (w.name.equals("ICE SHOTTER")) { w.shard = true; w.impact = true; }
+            if (w.name.equals("HURRICANE")) { w.hurricane = true; w.impact = false; }
+            if (w.name.equals("ICE SPIKES")) { w.spike = true; w.splinter = needle; }
+            if (w.name.equals("ELECTRIC SPARK")) { w.zap = true; w.splinter = spark; w.nSplinter = 8; w.stun = Robot.BOLT_STUN; }
             if (w.name.equals("PLASMA BOOMERANG")) { w.boomer = true; w.impact = false; w.pierce = true; }
             if (w.name.equals("FAN")) w.fan = true;
             if (w.name.equals("ZIMM")) w.angle = 40;

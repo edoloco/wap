@@ -553,6 +553,9 @@ public final class App {
             case Fx.ARMOR: au.play(Audio.ARMOR); break;
             case Fx.BOLT: au.play(Audio.BLAST); break;
             case Fx.WAVE: au.play(Audio.WATER); break;
+            case Fx.WHIRL: if (f.a < 2) au.play(Audio.WIND); break;
+            case Fx.ZAP: au.play(f.a == 1 ? Audio.BLAST : Audio.ZAP); break;
+            case Fx.POWDER: if (f.a == 0) au.play(Audio.PICK); break;
             case Fx.CRUMBLE: au.play(Audio.BOOM); break;
             case Fx.ICE: au.play(f.a == 2 ? Audio.BOOM : Audio.PICK); break;
             case Fx.HIT: au.play(Audio.HURT); if ((online ? (netDev & 4) != 0 : devMode && devDmg) && dmgNums.size() < 40) dmgNums.add(new float[]{f.x, f.y, f.a, 0}); break;
