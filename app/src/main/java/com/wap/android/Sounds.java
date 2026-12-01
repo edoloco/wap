@@ -24,7 +24,7 @@ final class Sounds implements Audio {
             return b.toByteArray();
         }
         if (seed == 14) { // electricidad: zumbido de 120 Hz cuadrado con chasquidos
-            for (int i = 0; i < n; i++) { float t = i / (float) n, env = t < .05f ? t / .05f : 1 - t * .7f; double ph = i * 120.0 / RATE; float sq = (ph % 1) < .5 ? .5f : -.5f, buzz = sq * (.6f + .4f * (float) Math.sin(i * 2 * Math.PI * 60 / RATE));
+            for (int i = 0; i < n; i++) { float t = i / (float) n, env = t < .05f ? t / .05f : 1 - t * .7f; double zp = i * 120.0 / RATE; float sq = (zp % 1) < .5 ? .5f : -.5f, buzz = sq * (.6f + .4f * (float) Math.sin(i * 2 * Math.PI * 60 / RATE));
                 float crack = r.nextFloat() < .02f ? (r.nextFloat() - .5f) * 1.6f : (r.nextFloat() - .5f) * .25f; float v = Math.max(-1, Math.min(1, (buzz + crack) * env)); le(b, (int) (v * 22000) & 0xFFFF, 2); }
             return b.toByteArray();
         }
