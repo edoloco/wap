@@ -30,12 +30,43 @@ public final class Shot {
         for (Robot r : g.robots) { if (!r.alive() || r.id == owner || (bHits & 1 << r.id) != 0) continue;
             if (Math.abs(r.px - x) < Robot.HW + 6 && y > r.py - r.h - 6 && y < r.py + 4) { bHits |= 1 << r.id; r.damage(g, w.dmg, Math.signum(vx == 0 ? dir : vx) * w.knock, -1.5f, owner, x, y); } }
     }
+    /** ICE THROW: cubo de hielo mediano delante de quien lo lanza. Quieto, cae al suelo. Al empujarlo (de lado, desde abajo saltando o cayéndole encima)
+     *  sale disparado al lado contrario; al chocar con un rival se rompe y le quita 100 (no al que lo empujó); contra una pared se rompe. */
+    public static final float CUBE_HALF = 14, CUBE_V = 10; public static final int CUBE_IDLE = 600, CUBE_FLY = 120;
+    void cubeMove(World g) {
+        float hc = CUBE_HALF;
+        if (age == 1) { Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; int f = o != null && o.facing < 0 ? -1 : 1;
+            if (o != null) { x = o.px + f * (Robot.HW + hc + 6); y = o.py - hc - 1; } if (g.t.solid((int) x, (int) y)) { x = o != null ? o.px : x; } vx = vy = 0; held = -1; bPhase = 0; g.fx(Fx.ICE, x, y, 1, owner); }
+        if (bPhase == 0) { // quieto: cae y espera que lo empujen
+            if (age > CUBE_IDLE) { shatter(g); return; }
+            if (!g.t.solid((int) (x - hc + 2), (int) (y + hc + 1)) && !g.t.solid((int) (x + hc - 2), (int) (y + hc + 1))) { vy = Math.min(8, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) (y + hc + 1))) { vy = 0; break; } y++; } } else vy = 0;
+            for (Robot r : g.robots) {
+                if (!r.alive() || Math.abs(r.px - x) > hc + Robot.HW + 2 || r.py < y - hc - 1 || r.py - r.h > y + hc + 1) continue;
+                int dx = 0, dy = 0; float sx = Math.signum(x - r.px);
+                if (r.py <= y - hc + 5 && r.vy > 1) dy = 1; // le cae encima: sale hacia abajo
+                else if (r.py - r.h >= y + hc - 7 && r.vy < -1) dy = -1; // lo golpea saltando desde abajo: sale hacia arriba
+                else if (sx * r.vx > .3f) dx = (int) sx; // lo empuja de lado
+                else { if (r.py > y - hc + 5 && r.py - r.h < y + hc - 7) r.px = Math.round(x - sx * (hc + Robot.HW + 1)); continue; } // quieto al lado: no lo atraviesa
+                vx = dx * CUBE_V; vy = dy * CUBE_V; bPhase = 1; held = r.id; hops = 0; g.fx(Fx.ICE, x, y, 0, r.id); break;
+            }
+            return;
+        }
+        if (++hops > CUBE_FLY) { shatter(g); return; }
+        for (int k = 0; k < 2; k++) { x += vx / 2; y += vy / 2;
+            float fx = x + Math.signum(vx) * hc, fy = y + Math.signum(vy) * hc;
+            if (g.t.solid((int) fx, (int) fy) || g.t.solid((int) (vx != 0 ? fx : x - hc + 2), (int) (vy != 0 ? fy : y - hc + 2)) || g.t.solid((int) (vx != 0 ? fx : x + hc - 2), (int) (vy != 0 ? fy : y + hc - 2))) { x -= vx / 2; y -= vy / 2; shatter(g); return; }
+            for (Robot r : g.robots) if (r.alive() && r.id != held && Math.abs(r.px - x) < hc + Robot.HW && r.py > y - hc && r.py - r.h < y + hc) {
+                r.damage(g, w.dmg, Math.signum(vx) * w.knock, vy != 0 ? Math.signum(vy) * 3 : -2, held, x, y); shatter(g); return; }
+            if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < hc + f.hw && f.y > y - hc && f.top() < y + hc) { g.run.hurtAt(g, f, w.dmg); shatter(g); return; }
+        }
+    }
+    void shatter(World g) { dead = true; g.fx(Fx.ICE, x, y, 2, held >= 0 ? held : owner); } // se rompe en píxeles blancos
     /** HURRICANE: tornado grande (4 robots de alto, 3 de ancho) delante de quien lo lanza; se levanta, atrae y eleva a los rivales cercanos. */
     public static final int HURR_LIFE = 210, HURR_GROW = 25; public static final float HURR_H = 4 * Robot.STAND_H, HURR_W = 78;
     public float hurrH() { return HURR_H * Math.min(1, age / (float) HURR_GROW) * (age > HURR_LIFE - 20 ? Math.max(0, (HURR_LIFE - age) / 20f) : 1); }
     void hurricaneMove(World g) {
         if (age == 1) { // se levanta en el suelo, delante
-            ang = vx >= 0 ? 1 : -1; Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; if (o != null) { x = o.px + ang * 70; y = o.py - 30; }
+            Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; ang = o != null ? (o.facing < 0 ? -1 : 1) : vx >= 0 ? 1 : -1; if (o != null) { x = o.px + ang * 70; y = o.py - 30; } // delante, hacia donde mira
             int n = 0; while (n < 260 && !g.t.solid((int) x, (int) y + 1)) { y++; n++; } while (g.t.solid((int) x, (int) y) && n-- > -60) y--;
             g.fx(Fx.WHIRL, x, y, 0, owner);
         }
@@ -65,6 +96,7 @@ public final class Shot {
         if (w.wave) { waveMove(g); return; }
         if (w.boomer) { boomerMove(g); return; }
         if (w.hurricane) { hurricaneMove(g); return; }
+        if (w.cube) { cubeMove(g); return; }
         if (w.zap && age % 15 == 1) g.fx(Fx.ZAP, x, y, 0, owner); // suena a electricidad mientras avanza
         if (w.fan) for (Shot o : g.shots) if (o != this && !o.w.fan && o.wait == 0 && Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 12) { o.vx += vx * .14f; o.vy += vy * .14f; o.stuck = false; } // el ventilador desvía balas
         if (w.fan && g.run != null) g.run.fan(g, x, y, vx, vy); // en las bases, también a los enemigos y sus balas
@@ -154,6 +186,7 @@ public final class Shot {
     private boolean near(Robot r, int d) { return Math.abs(r.px - x) < d && y > r.py - r.h - d && y < r.py + d; }
     private boolean hitRobot(World g, Robot r) {
         if (w.douses()) r.douse(g); // agua, hielo o viento apagan al quemado
+        if (w.element == Wpn.E_WATER) r.soak(g); // las armas de agua dejan MOJADO
         if (w.element == Wpn.E_FIRE) g.burnChance(r, owner, .3f); // el fuego, al azar, deja quemado
         if (w.spike) { needleAt(g, r.px, r.py - r.h); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
@@ -263,7 +296,7 @@ public final class Shot {
             x = nx; y = ny;
             if (!foeHeld && g.run != null) g.run.bubbleCatch(g, this);
             if (!foeHeld) for (Robot r : g.robots) if (r.alive() && r.bubble == null && (r.id != owner || age > 40) && Math.abs(r.px - x) < 18 && y > r.py - r.h - 14 && y < r.py + 8) {
-                held = r.id; r.bubble = this; r.bubbleHits = 0; r.vx = r.vy = 0; r.rope = 0; g.fx(Fx.LASSO, x, y, 1, r.id); y = r.py - r.h / 2f; x = r.px; life = 600; break; }
+                held = r.id; r.bubble = this; r.soak(g); r.bubbleHits = 0; r.vx = r.vy = 0; r.rope = 0; g.fx(Fx.LASSO, x, y, 1, r.id); y = r.py - r.h / 2f; x = r.px; life = 600; break; }
             if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
             return;
         }
@@ -305,7 +338,7 @@ public final class Shot {
     }
     void breakWave(World g, int dir, float h) {
         dead = true; float x0 = x - 12, x1 = x + dir * 34; if (x1 < x0) { float t = x0; x0 = x1; x1 = t; }
-        for (Robot r : g.robots) if (r.alive() && r.id != owner && r.px > x0 - 8 && r.px < x1 + 8 && r.py > y - h - 10 && r.py - r.h < y + 4) { r.damage(g, w.dmg, dir * w.knock, -2.5f, owner, x, y - h / 2); r.vx += dir * 3; }
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && r.px > x0 - 8 && r.px < x1 + 8 && r.py > y - h - 10 && r.py - r.h < y + 4) { r.damage(g, w.dmg, dir * w.knock, -2.5f, owner, x, y - h / 2); r.vx += dir * 3; r.soak(g); }
         if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.x > x0 - 8 && f.x < x1 + 8 && f.y > y - h - 10 && f.top() < y + 4) { g.run.hurtAt(g, f, w.dmg); g.run.pushFoe(f, dir, w.knock); }
         g.fx(Fx.WAVE, x + dir * 10, y - h * .6f, h, owner).b = dir; // rompe en gotas finas (solo adorno) y suena a agua
     }

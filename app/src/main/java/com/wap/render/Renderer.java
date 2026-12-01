@@ -179,6 +179,7 @@ public final class Renderer {
             case Fx.FIRE: // madera: 0 se prende, 1 la apagan (vapor), 2 se consumió (humo)
                 for (int i = 0; i < (f.a == 0 ? 4 : 6); i++) { P p = f.a == 0 ? part(EMBER, f.x, f.y, (r.nextFloat() - .5f) * 1.5f, -1 - r.nextFloat(), 18, 1.2f, 0xFFFF8A2A) : part(SMOKE, f.x + (r.nextFloat() - .5f) * 12, f.y - 4, (r.nextFloat() - .5f) * .5f, -.5f - r.nextFloat() * .5f, 34, 2.6f, f.a == 1 ? 0x99E8EEF2 : 0x88383838); p.g = 0; }
                 break;
+            case Fx.SOAK: { RobotArt.View v = view(f.who); v.label = "¡MOJADO!"; v.labelT = LABEL; break; }
             case Fx.WHIRL: // HURRICANE: 0 se levanta (polvo), 1 ráfaga, 2 atrapó a alguien
                 if (f.a == 2) { RobotArt.View v = view(f.who); v.label = "¡AL AIRE!"; v.labelT = LABEL; }
                 else for (int i = 0; i < (f.a == 0 ? 18 : 6); i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 70, f.y - r.nextFloat() * 6, (r.nextFloat() - .5f) * 3, -r.nextFloat() * 1.5f, 30, 3, 0x88C8C0B0); p.g = 0; }
@@ -283,6 +284,7 @@ public final class Renderer {
     }
     public void tick(World w) {
         feedStep(); trails(w);
+        for (Robot o : w.robots) if (o.soakT > 0 && o.alive() && true) { float sd = r.nextBoolean() ? 1 : -1; P p = part(SQUARE, o.px + sd * (7 + r.nextFloat() * 6), o.py - o.h * (.2f + .7f * r.nextFloat()), sd * r.nextFloat() * .4f, .8f, 30, 2 + r.nextFloat(), r.nextBoolean() ? 0xFF3F8FE0 : 0xFF7FC4F0); p.g = .15f; } // MOJADO: gotas azules que caen del cuerpo
         stepFx(w);
         for (int i = 0; i < w.robots.length; i++) {
             Robot o = w.robots[i]; RobotArt.update(views[i], o, w);
@@ -749,7 +751,7 @@ public final class Renderer {
             case Wpn.PLASMA: g.glow(s.x, s.y, 20 + s.age / 3 % 2 * 2, 0xEEFFC23A); g.glow(s.x, s.y, 9, 0xFFFFF6C0); g.circle(s.x, s.y, 4, 0xFFFFFFFF, 0, 0); break;
             case Wpn.LIGHT: g.glow(s.x, s.y, 11, 0xEE58D2FF); g.glow(s.x, s.y, 5, 0xFFE8FBFF); g.circle(s.x, s.y, 2.2f, 0xFFFFFFFF, 0, 0); break;
             case Wpn.GREEN: g.glow(s.x, s.y, 13, 0xCC5CFF3A); g.circle(s.x, s.y, 5, 0xFF46D62A, 0, 0); g.circle(s.x - 1.5f, s.y - 1.5f, 2, 0xFFD8FFC0, 0, 0); break;
-            case Wpn.BLASER: { float n = Math.max(1, sp), ux = s.vx / n, uy = s.vy / n; g.glow(s.x, s.y, 9, 0xCC6AFF4A); g.line(s.x - ux * 9, s.y - uy * 9, s.x + ux * 3, s.y + uy * 3, 0xFF7CFF5A, 3); g.line(s.x - ux * 8, s.y - uy * 8, s.x + ux * 2, s.y + uy * 2, 0xFFF0FFE8, 1.2f); break; }
+            case Wpn.BLASER: { float n = Math.max(1, sp), ux = s.vx / n, uy = s.vy / n; for (int i = 0; i <= 4; i++) g.glow(s.x - ux * i * 6, s.y - uy * i * 6, 7, 0x5560FF4A); break; } // halo parejo a lo largo de la barra
             case Wpn.RAY: g.glow(s.x, s.y, 16, 0xEE6FDDFF); g.glow(s.x, s.y, 7, 0xFFFFFFFF); break;
             case Wpn.GAS: g.glow(s.x, s.y, 7, 0xAAFF9A2A); break;
             case Wpn.WIND: break;
@@ -1020,6 +1022,15 @@ public final class Renderer {
                 g.line(s.x - s.vx * 1.3f, s.y - s.vy * 1.3f, s.x, s.y, alpha(0xFF9AD0FF, .8f * k), rad * 1.2f);
                 g.circle(s.x, s.y, rad, alpha(0xFF3F8FE0, .9f * Math.min(1, k * 2)), 0, 0); g.circle(s.x - rad * .3f, s.y - rad * .3f, rad * .45f, alpha(0xFFFFFFFF, Math.min(1, k * 2)), 0, 0); break; }
             case Wpn.HURRI: hurricane(g, s); break;
+            case Wpn.BLASER: { float n = Math.max(1, (float) Math.hypot(s.vx, s.vy)), ux = s.vx / n, uy = s.vy / n; // BOUNCY LASER: barra pareja, como el Gemini Laser
+                g.line(s.x - ux * 24, s.y - uy * 24, s.x + ux * 2, s.y + uy * 2, 0xFF2E9A1E, 6.5f); g.line(s.x - ux * 24, s.y - uy * 24, s.x + ux * 2, s.y + uy * 2, 0xFF8CFF6A, 4.5f); break; }
+            case Wpn.CUBE: { // ICE THROW: cubo de hielo con caras y brillo
+                float h = Shot.CUBE_HALF;
+                if (s.bPhase == 1) for (int i = 1; i <= 3; i++) g.rect(s.x - h - s.vx * i * .9f, s.y - h - s.vy * i * .9f, h * 2, h * 2, alpha(0xFFBFE6FF, .18f / i)); // estela
+                g.rrect(s.x - h, s.y - h, h * 2, h * 2, 3, 0xEECBEBFF, 0xFF2F8FD8, 1.6f);
+                g.poly(new float[]{s.x - h + 2, s.y - h + 2, s.x + h - 2, s.y - h + 2, s.x + h * .3f, s.y - h * .3f, s.x - h * .5f, s.y - h * .4f}, 0xCCFFFFFF, 0, 0);
+                g.line(s.x - h * .5f, s.y - h * .4f, s.x - h + 2, s.y + h - 2, 0xFF7FC4F0, 1); g.line(s.x + h * .3f, s.y - h * .3f, s.x + h - 2, s.y + h - 2, 0xFF7FC4F0, 1); g.line(s.x - h * .5f, s.y - h * .4f, s.x + h * .3f, s.y - h * .3f, 0xFF7FC4F0, 1);
+                g.rect(s.x - h * .2f, s.y + h * .2f, 3, 3, 0xAAFFFFFF); break; }
             case Wpn.NEEDLE: { // estalactita de hielo: crece colgando y cae con la punta hacia abajo
                 float k = s.wait > 0 ? 1 - s.wait / 14f : 1, L = 26 * (.3f + .7f * k), hw = 4.5f * (.5f + .5f * k);
                 g.poly(new float[]{s.x - hw, s.y - L * .35f, s.x + hw, s.y - L * .35f, s.x + hw * .5f, s.y + L * .2f, s.x, s.y + L * .65f, s.x - hw * .5f, s.y + L * .2f}, 0xEEE4F6FF, 0xFF2F8FD8, 1.1f);
