@@ -192,6 +192,13 @@ public final class Renderer {
                 for (int i = 0; i < n; i++) { float an = -1.57f + (r.nextFloat() - .5f) * 2.8f, v = 1 + r.nextFloat() * 2.8f; P p = part(SQUARE, f.x, f.y - 2, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 26 + r.nextInt(18), 1.4f + r.nextFloat() * 1.6f * f.a, r.nextInt(3) == 0 ? 0xFF5E6068 : r.nextBoolean() ? 0xFF8E9096 : 0xFFB4B6BC); p.g = .2f; }
                 for (int i = 0; i < 4; i++) { P p = part(DUST, f.x + (r.nextFloat() - .5f) * 16, f.y - 2, (r.nextFloat() - .5f), -.4f, 26, 3.5f, 0x889A9A9E); p.g = 0; }
                 if (!reduceMotion) shake = Math.min(14, shake + 2 * f.a); break; }
+            case Fx.GUST: // viento: 0 se disuelve, 2 pulso del remolino, 3 bala tragada, otro: GUST DASH (a = hacia dónde mira)
+                for (int i = 0; i < (f.a == 3 ? 4 : f.a == 0 || f.a == 2 ? 8 : 12); i++) { float an = r.nextFloat() * 6.28f, v = f.a == 2 ? -2 : 1 + r.nextFloat() * 2; P p = part(TRAIL, f.x + (float) Math.cos(an) * (f.a == 2 ? 40 : 6), f.y + (float) Math.sin(an) * (f.a == 2 ? 26 : 6), (float) Math.cos(an) * v - (f.a == 1 || f.a == -1 ? f.a * 3 : 0), (float) Math.sin(an) * v * .6f, 14 + r.nextInt(8), 1.2f, 0xCCF2F6FA); p.g = 0; }
+                break;
+            case Fx.SHOCK: { RobotArt.View v = view(f.who); v.label = f.a == 0 ? "¡ELECTROCUTADO!" : "¡DERRETIDO!"; v.labelT = LABEL; // combos
+                for (int i = 0; i < 14; i++) { float an = r.nextFloat() * 6.28f, sp2 = 1 + r.nextFloat() * 3; P p = part(f.a == 0 ? SPARK : SQUARE, f.x, f.y, (float) Math.cos(an) * sp2, (float) Math.sin(an) * sp2, 14 + r.nextInt(8), 1.2f, f.a == 0 ? (r.nextBoolean() ? 0xFF8FD8FF : 0xFFFFFFFF) : (r.nextBoolean() ? 0xFFBFE6FF : 0xFFFF8A2A)); p.g = .05f; }
+                if (f.a == 0) booms.add(new float[]{f.x, f.y, 30, 0, 0, 1}); break; }
+            case Fx.MUD: for (int i = 0; i < 12; i++) { float an = -1.57f + (r.nextFloat() - .5f) * 2.6f, v = 1 + r.nextFloat() * 2.5f; P p = part(SQUARE, f.x, f.y - 2, (float) Math.cos(an) * v, (float) Math.sin(an) * v, 22 + r.nextInt(12), 1.3f + r.nextFloat(), r.nextBoolean() ? 0xFF5A3C20 : 0xFF8E6A44); p.g = .2f; } break; // salpica barro
             case Fx.STEAM: for (int i = 0; i < (f.a >= 1 ? 14 : 3); i++) { P p = part(SMOKE, f.x + (r.nextFloat() - .5f) * 30, f.y - r.nextFloat() * 8, (r.nextFloat() - .5f) * .8f, -.5f - r.nextFloat() * .8f, 34, 2.6f + r.nextFloat() * 2, f.a == 2 ? 0x998A3CC4 : 0x99F4F8FC); p.g = 0; } break; // vapor del ICE WALL (2: morado del TOXIC FOG)
             case Fx.POISON: for (int i = 0; i < 40; i++) { float an = r.nextFloat() * 6.28f, v = .6f + r.nextFloat() * 2.4f; P p = part(SQUARE, f.x + (float) Math.cos(an) * 20, f.y + (float) Math.sin(an) * 20, (float) Math.cos(an) * v, (float) Math.sin(an) * v - .6f, 26 + r.nextInt(18), 1 + r.nextFloat(), r.nextInt(3) == 0 ? 0xFFFFD0F6 : 0xFFE03CC8); p.g = .12f; } break; // revienta en pixelitos de agua
             case Fx.SOAK: { RobotArt.View v = view(f.who); v.label = "¡MOJADO!"; v.labelT = LABEL; break; }
@@ -299,6 +306,7 @@ public final class Renderer {
     }
     public void tick(World w) {
         feedStep(); trails(w);
+        for (Robot o : w.robots) if (o.dashT > 0 && o.alive()) { P p = part(TRAIL, o.px + (r.nextFloat() - .5f) * 14, o.py - o.h * r.nextFloat(), -o.dashVx * .2f, -o.dashVy * .2f, 10, 1.3f, 0xCCF2F6FA); p.g = 0; } // GUST DASH: estela de viento
         for (Robot o : w.robots) if (o.soakT > 0 && o.alive() && true) { float sd = r.nextBoolean() ? 1 : -1; P p = part(SQUARE, o.px + sd * (7 + r.nextFloat() * 6), o.py - o.h * (.2f + .7f * r.nextFloat()), sd * r.nextFloat() * .4f, .8f, 30, 2 + r.nextFloat(), r.nextBoolean() ? 0xFF3F8FE0 : 0xFF7FC4F0); p.g = .15f; } // MOJADO: gotas azules que caen del cuerpo
         stepFx(w);
         for (int i = 0; i < w.robots.length; i++) {
@@ -497,6 +505,9 @@ public final class Renderer {
             }
         for (Prop p : w.props) if (!p.gone && p.x < x0 + vw && p.x + p.w > x0 && p.y < y0 + vh && p.y + p.h > y0) { prop(g, p); damage(g, p); }
         for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, w, p); // GROUND BENDER: opaco, con el terreno
+        for (int[] m : w.muds) { float k = Math.min(1, Math.min(m[2] / 8f, (World.MUD_LIFE - m[2]) / 30f)); // MUD BALL: charco de barro
+            g.poly(ellipse(m[0], m[1] - 1, World.MUD_W * k, 4 * k), 0xEE5A3C20, 0xFF3A2410, 1); g.poly(ellipse(m[0] - 6, m[1] - 2, World.MUD_W * .5f * k, 1.6f * k), 0xAA8E6A44, 0, 0);
+            for (int i = 0; i < 2; i++) { float mt = ((m[2] + i * 17) % 40) / 40f; g.circle(m[0] - 12 + i * 20, m[1] - 2 - mt * 3, 1.5f, alpha(0xFF8E6A44, 1 - mt), 0, 0); } }
         if (w.run != null) baseThings(g, w);
         for (P p : ps) if (p.kind == CHUNK) {
             g.save(); g.translate(p.x, p.y); g.rotate(p.rot); float z = p.size, k = p.slot % 3 * .2f + .6f;
@@ -1074,6 +1085,33 @@ public final class Renderer {
                 g.line(x0 + hw * .5f, top + 10, x0 + 3, s.y - 3, 0xFF7FC4F0, 1); g.line(x0 + hw * 1.3f, top + 12, x0 + Shot.WALL_W - 3, s.y - 3, 0xFF7FC4F0, 1);
                 g.rect(x0 + 4, top + 6, 2, s.wallH * .5f, 0x88FFFFFF); break; }
             case Wpn.POISON: break; // se dibuja delante de los robots
+            case Wpn.VACUUM: { float k = Math.min(1, Math.min(s.age / 10f, (Shot.VAC_LIFE - s.age) / 15f)); // remolino chico que chupa
+                for (int i = 0; i < 4; i++) { float rr = (6 + i * 7) * k, a0 = -s.age * (.35f - i * .05f) + i; g.poly(ellipse(s.x, s.y, rr, rr * .55f), 0, alpha(0xFFB8C6D2, .8f - i * .15f), 1.4f); g.line(s.x + (float) Math.cos(a0) * rr, s.y + (float) Math.sin(a0) * rr * .55f, s.x + (float) Math.cos(a0 + 1) * rr, s.y + (float) Math.sin(a0 + 1) * rr * .55f, 0xEEFFFFFF, 1.6f); }
+                g.circle(s.x, s.y, 3, 0xFF5E6870, 0, 0); break; }
+            case Wpn.FEATHER: { g.save(); g.translate(s.x, s.y); g.rotate(a); // pluma cortante
+                g.poly(new float[]{9, 0, 3, -3, -6, -2.5f, -9, 0, -6, 2.5f, 3, 3}, 0xFFF4F6F8, 0xFF7A8A98, 1); g.line(-10, 0, 9, 0, 0xFF8A9AA8, .8f); for (int i = -6; i < 6; i += 3) { g.line(i, 0, i - 2, -2.5f, 0xFFB8C4D0, .6f); g.line(i, 0, i - 2, 2.5f, 0xFFB8C4D0, .6f); } g.restore(); break; }
+            case Wpn.GEYSER:
+                if (s.bPhase == 0) { g.circle(s.x, s.y, 5, 0xFF3F8FE0, 0xFF16407A, 1); g.circle(s.x - 1.5f, s.y - 1.5f, 1.6f, 0xFFFFFFFF, 0, 0); }
+                else if (s.bPhase == 1) { float k = s.hops / (float) Shot.GEY_WAIT; g.poly(ellipse(s.x, s.y - 1, 12 + 4 * k, 3), 0xCC3F8FE0, 0xFF16407A, 1); // charco que burbujea más y más
+                    for (int i = 0; i < 3; i++) { float t = ((s.hops * (1 + k * 2) + i * 13) % 20) / 20f; g.circle(s.x - 8 + i * 8, s.y - 2 - t * (6 + 10 * k), 1.5f + k, alpha(0xFFBFE4FF, 1 - t), 0, 0); } }
+                else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // chorro hacia arriba
+                    g.poly(new float[]{s.x - 10, s.y, s.x - 13, s.y - H * .6f, s.x - 8, s.y - H, s.x + 8, s.y - H, s.x + 13, s.y - H * .6f, s.x + 10, s.y}, 0xDD3F8FE0, 0xFF16407A, 1.2f);
+                    for (int i = 0; i < 4; i++) { float t = ((s.hops * 9 + i * 23) % 100) / 100f; g.line(s.x - 6 + i * 4, s.y - H * t, s.x - 6 + i * 4, s.y - H * t - 14, 0xCCFFFFFF, 1.2f); }
+                    for (int i = 0; i < 5; i++) g.circle(s.x - 12 + i * 6, s.y - H - 3 + (float) Math.sin(s.hops * .5f + i) * 3, 3.5f, 0xFFBFE4FF, 0, 0); }
+                break;
+            case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
+                for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
+                int[] cx = {-22, -8, 8, 22, 0}, cy = {2, -6, -6, 2, -12}, cr = {12, 15, 15, 12, 11};
+                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i], s.y + cy[i], cr[i] * k, alpha(0xFF6E7884, k), 0, 0);
+                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i] - 2, s.y + cy[i] - 3, cr[i] * .7f * k, alpha(0xFF98A2AE, k), 0, 0); break; }
+            case Wpn.MUD: { g.circle(s.x, s.y, 5.5f, 0xFF6B4A2A, INK, 1); g.circle(s.x - 2, s.y - 2, 2, 0xFF8E6A44, 0, 0); break; }
+            case Wpn.BOULDER: { float R = Shot.BOULDER_R; g.save(); g.translate(s.x, s.y); g.rotate(s.spin); // peñasco que rueda
+                float[] p = new float[20]; for (int i = 0; i < 10; i++) { float ra = i * .628f, k = .86f + .14f * ((i * 7 % 5) / 5f); p[2 * i] = (float) Math.cos(ra) * R * k; p[2 * i + 1] = (float) Math.sin(ra) * R * k; }
+                g.poly(p, 0xFF7E7468, INK, 1.4f); g.circle(-R * .3f, -R * .3f, R * .35f, 0xFF9E9488, 0, 0); g.line(-R * .4f, R * .2f, R * .3f, R * .5f, 0xFF4E463E, 1.2f); g.line(R * .1f, -R * .6f, R * .5f, -R * .1f, 0xFF4E463E, 1); g.restore(); break; }
+            case Wpn.MAGNET: { float k = Math.min(1, Math.min(s.age / 10f, (Shot.MAG_LIFE - s.age) / 15f)); // imán de herradura con su campo
+                for (int i = 1; i <= 3; i++) { float rr = (12 + i * 10 + (s.age % 20) * .5f) * k; g.poly(ellipse(s.x, s.y, rr, rr * .7f), 0, alpha(0xFF8FD8FF, .35f / i), 1); }
+                g.rect(s.x - 8, s.y - 8, 5, 12, 0xFFD83A3A); g.rect(s.x + 3, s.y - 8, 5, 12, 0xFF3A6AD8); g.rect(s.x - 8, s.y + 2, 16, 5, 0xFF8E9096);
+                g.rect(s.x - 8, s.y - 10, 5, 3, 0xFFE8E8EC); g.rect(s.x + 3, s.y - 10, 5, 3, 0xFFE8E8EC); break; }
             case Wpn.FOG: for (int i = 0; i < 4; i++) { float fa = s.age * .3f + i * 1.57f; g.circle(s.x - Math.signum(s.vx) * i * 5 + (float) Math.cos(fa) * 3, s.y + (float) Math.sin(fa) * 3, 7 - i, 0xBB8A3CC4, 0, 0); } break; // vapor morado que avanza
             case Wpn.ROCK: { // roca gris irregular (tamaño propio de cada una)
                 float rr = 8 * s.size; int sd = (int) (s.size * 97); float[] p = new float[18];

@@ -559,6 +559,9 @@ public final class App {
             case Fx.STEAM: if (f.a >= 1) au.play(Audio.WIND); break;
             case Fx.QUAKE: if (f.a == 0) au.play(Audio.BIG); break;
             case Fx.ARC: au.play(Audio.BLAST); au.play(Audio.ZAP); break;
+            case Fx.GUST: if (f.a != 3 && f.a != 2) au.play(Audio.WIND); break;
+            case Fx.SHOCK: au.play(f.a == 0 ? Audio.ZAP : Audio.PICK); break;
+            case Fx.MUD: au.play(Audio.PICK); break;
             case Fx.ROCKS: au.play(Audio.BOOM); break;
             case Fx.POISON: au.play(Audio.WATER); break;
             case Fx.CRUMBLE: au.play(Audio.BOOM); break;

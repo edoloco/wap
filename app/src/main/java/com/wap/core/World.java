@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 44;
+    public static final int RULES = 45;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -178,6 +178,18 @@ public final class World {
     // ---------- Fuego: robots quemados y madera que arde
     /** Madera ardiendo: {x, y, edad} sobre un píxel de madera. Quema su trozo de a poco y pasa a los vecinos; agua, hielo y viento la apagan. */
     public final ArrayList<int[]> fires = new ArrayList<>();
+    /** Elemento del daño que se está aplicando (para los combos: eléctrico contra MOJADO, fuego contra congelado); -1 si no viene de un arma. */
+    public int dmgElem = -1;
+    /** MUD BALL: charcos de barro {x, y, edad, dueño}: quien los pisa (no quien los lanzó) camina lento y salta bajo. */
+    public final ArrayList<int[]> muds = new ArrayList<>(); public static final int MUD_LIFE = 480, MUD_W = 34;
+    public void mudAt(float x, float y, int owner) {
+        int yy = (int) y; int n = 0; while (n < 120 && !t.solid((int) x, yy + 1)) { yy++; n++; } while (t.solid((int) x, yy) && yy > 2) yy--;
+        muds.add(new int[]{(int) x, yy, 0, owner}); fx(Fx.MUD, x, yy, 0, owner);
+    }
+    void stepMuds() {
+        for (int i = 0; i < muds.size(); i++) { int[] m = muds.get(i); if (++m[2] > MUD_LIFE) { muds.remove(i--); continue; }
+            for (Robot r : robots) if (r.alive() && r.id != m[3] && r.grounded && Math.abs(r.px - m[0]) < MUD_W && Math.abs(r.py - 1 - m[1]) < 6) r.mudT = 3; }
+    }
     /** TOXIC FOG: niebla morada {x, y, radio, edad, dueño}: tapa la vista 7 s y quita 5 por segundo a quien esté adentro (no a quien la lanzó). */
     public final ArrayList<int[]> fogs = new ArrayList<>(); public static final int FOG_LIFE = 420;
     public void fog(float x, float y, int r, int owner) { if (fogs.size() < 80) fogs.add(new int[]{(int) x, (int) y, r, 0, owner}); }
@@ -228,7 +240,8 @@ public final class World {
     void stepBurns() {
         boolean any = !fires.isEmpty(); for (Robot r : robots) any |= r.burnT > 0; if (!any) return;
         for (Shot s : shots) if (s.w.douses() && s.wait == 0) { // agua, hielo y viento apagan (también el que reventó en este cuadro)
-            for (int i = fires.size() - 1; i >= 0; i--) { int[] f = fires.get(i); if (Math.abs(f[0] - s.x) < 22 && Math.abs(f[1] - s.y) < 22) { fires.remove(i); fx(Fx.FIRE, f[0], f[1], 1, -1); } }
+            if (s.w.element == Wpn.E_WIND) { int st = run != null ? Base.CELL : Terrain.FRAG; for (int i = fires.size() - 1; i >= 0; i--) { int[] f = fires.get(i); if (Math.abs(f[0] - s.x) < 22 && Math.abs(f[1] - s.y) < 22 && tick % 10 == 0) igniteWood(f[0] + Math.signum(s.vx) * st, f[1], st / 2); } } // combo: el viento esparce el fuego de la madera
+            else for (int i = fires.size() - 1; i >= 0; i--) { int[] f = fires.get(i); if (Math.abs(f[0] - s.x) < 22 && Math.abs(f[1] - s.y) < 22) { fires.remove(i); fx(Fx.FIRE, f[0], f[1], 1, -1); } }
             for (Robot r : robots) if (r.burnT > 0 && Math.abs(r.px - s.x) < 20 && s.y > r.py - r.h - 14 && s.y < r.py + 10) r.douse(this);
         }
         for (Robot r : robots) if (r.burnT > 0) {
@@ -361,6 +374,9 @@ public final class World {
     /** ELECTRIC ARC: si hay un rival o enemigo cerca y a la vista, el rayo lo alcanza en un arco curvo (30 y aturde); si no, cae como THUNDERBOLT pero azul. */
     public static final float ARC_R = 300;
     public void electricArc(Wpn w, int owner, float hx, float hy, float dx, float dy, int facing) {
+        dmgElem = Wpn.E_ELEC; try { electricArc0(w, owner, hx, hy, dx, dy, facing); } finally { dmgElem = -1; }
+    }
+    void electricArc0(Wpn w, int owner, float hx, float hy, float dx, float dy, int facing) {
         float best = ARC_R; Robot tr = null; BaseRun.Foe tf = null;
         for (Robot r : robots) if (r.alive() && r.id != owner) { float d = (float) StrictMath.hypot(r.px - hx, r.py - r.h / 2f - hy); if (d < best && sight(hx, hy, r.px, r.py - r.h / 2f)) { best = d; tr = r; } }
         if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - hx, fy - hy); if (d < best && sight(hx, hy, f.x, fy)) { best = d; tf = f; tr = null; } }
@@ -456,6 +472,9 @@ public final class World {
         }
     }
     public void bolt(Wpn w, int owner, float x, float y, float dx, float dy) {
+        int pe = dmgElem; dmgElem = Wpn.E_ELEC; try { bolt0(w, owner, x, y, dx, dy); } finally { dmgElem = pe; }
+    }
+    void bolt0(Wpn w, int owner, float x, float y, float dx, float dy) {
         float cx = x, cy = y;
         for (int i = 0; i < 110; i++) {
             cx += dx * 3; cy += dy * 3;
@@ -493,8 +512,8 @@ public final class World {
         rAcc += robotRate; while (rAcc >= 1) { rAcc -= 1; for (int i = 0; i < robots.length; i++) { Robot r = robots[i]; int ox = r.px; boolean og = r.grounded; float ovy = r.vy;
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
-        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { s.step(this); if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
-        stepBurns(); if (!powders.isEmpty()) stepPowders(); if (!fogs.isEmpty()) stepFogs();
+        sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { dmgElem = s.w.element; s.step(this); dmgElem = -1; if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
+        stepBurns(); if (!powders.isEmpty()) stepPowders(); if (!fogs.isEmpty()) stepFogs(); if (!muds.isEmpty()) stepMuds();
         for (Robot r : robots) if (r.soakT > 0) r.soakT--;
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);
         if (--bonusT <= 0 && bonus.size() < bonusMax && (bonusKinds & 7) != 0) {
@@ -531,6 +550,7 @@ public final class World {
         for (int[] f : fires) h = h * 31 + f[0] * 7 + f[1] * 13 + f[2];
         for (int[] p : powders) h = h * 31 + p[0] * 7 + p[1] * 13 + p[2];
         for (int[] p : fogs) h = h * 31 + p[0] * 7 + p[1] * 13 + p[3];
+        for (int[] p : muds) h = h * 31 + p[0] * 7 + p[1] * 13 + p[2];
         for (Robot r : robots) h = h * 31 + (r.whirl != null ? 1 + Float.floatToIntBits(r.whirlY) : 0) + 3 * r.soakT + (r.goo ? 5 : 0);
         if (run != null) h = h * 31 + run.hash();
         for (Pillar p : pillars) h = h * 31 + p.h + 7 * p.life + 13 * p.x + 17 * p.solid;
