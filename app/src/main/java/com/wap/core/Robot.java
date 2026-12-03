@@ -60,6 +60,13 @@ public final class Robot {
     public boolean goo;
     /** GUST DASH: impulso de DASH_T cuadros a DASH_V; dashHit: a quién ya empujó. mudT: pisando barro (MUD BALL). */
     public int shockT = -999, dashT, dashHit, mudT; public float dashVx, dashVy; public static final int DASH_T = 12; public static final float DASH_V = 11;
+    /** SNOWBALL: atascado en nieve (no camina ni salta; A o B lo sacan antes). FIRE WHIP: látigo activo (whipT), ángulo y punta; whipCd: espera entre latigazos recibidos.
+     *  springCd: recién lanzado por un SPRING MINE. tpShot: el TELEPORT ORB en vuelo; tpArmed: ya se soltó el botón (volver a disparar teletransporta). */
+    public int snowT, whipT, whipCd, springCd; public float whipA, whipX, whipY; public Shot tpShot; boolean tpArmed;
+    public static final int SNOW_T = 150;
+    public void snowIn(World g) { if (!alive()) return; if (snowT == 0) g.fx(Fx.SNOW, px, py - 14, 1, id); snowT = SNOW_T; slideT = 0; rope = 0; }
+    /** ¿Cabe parado en (x, y) (pies)? Sin terreno ni otro personaje encima. */
+    public boolean fits(World g, int x, int y) { all = g.robots; return free(g.t, x, y, h); }
     public boolean slow() { return wet || soakT > 0; }
     public void soak(World g) { if (!alive()) return; if (soakT == 0) g.fx(Fx.SOAK, px, py - h / 2f, 0, id); soakT = SOAK_T; douse(g); }
     public void douse(World g) { if (burnT == 0) return; burnT = 0; burnMove = 0; g.fx(Fx.BURN, px, py - h / 2f, 1, id); }
@@ -135,7 +142,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; mudT = 0; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -187,6 +194,7 @@ public final class Robot {
     }
     private boolean fire(World g, int slot) {
         Wpn w = loadout[slot];
+        if (w.tele && tpShot != null && !tpShot.dead && tpArmed) { tpShot.teleport(g); tpShot = null; fireT = 22; fireSlot = slot; return true; } // TELEPORT ORB: volver a disparar te lleva al orbe
         if (reload[slot] > 0 || delay[slot] > 0) return false;
         float deg = -w.angle, base = (float) StrictMath.toRadians(deg); // rectas, salvo las que rebotan en diagonal
         boolean planted = grounded && Math.abs(vx) < .4f && slideT == 0;
@@ -203,12 +211,15 @@ public final class Robot {
             else if (w.bolt) g.bolt(w, id, mx, my, dx, dy);
             else if (w.strike) { if (i == 0) g.thunderbolt(w, id, px, py, facing); }
             else if (w.arc) { if (i == 0) g.electricArc(w, id, mx, my, dx, dy, facing); }
+            else if (w.chain) { if (i == 0) g.chainLightning(w, id, mx, my, dx, dy, facing); }
+            else if (w.whip) { if (i == 0) g.whip(this, w, mx, my); }
+            else if (w.tele) { Shot sh = g.spawn(w, id, mx, my, dx * v, dy * v); if (sh != null) { tpShot = sh; tpArmed = false; } }
             else if (w.dash) { if (i == 0) { float n = Math.max(.01f, (float) StrictMath.hypot(dx, dy)); dashVx = dx / n * DASH_V; dashVy = dy / n * DASH_V; dashT = DASH_T; dashHit = 0; rope = 0; g.fx(Fx.GUST, px, py - h / 2f, facing, id); } } // GUST DASH: te impulsa
             else if (w.bender) { if (i == 0) g.bend(w, id, px, py, facing); }
             else if (w.rain) { Shot sh = g.spawn(w, id, mx, my - 4, facing * (.8f + i * .42f + g.rng.r(0, .3f)), -g.rng.r(9.5f, 11)); if (sh != null) sh.wait = i * w.stagger; } // lluvia: suben y caen en arco, cada uno más lejos
             else { Shot sh = g.spawn(w, id, mx, my, dx * v + (w.grav > .1f ? vx * .4f : 0), dy * v); if (sh != null) sh.wait = i * w.stagger; }
         }
-        if (!w.lasso || fireT == 0) g.fx(Fx.FLASH, mx, my, deg * facing, id).b = Wpn.index(w.name); // el rayo continuo avisa solo al empezar
+        if (!(w.lasso || w.whip) || fireT == 0) g.fx(Fx.FLASH, mx, my, deg * facing, id).b = Wpn.index(w.name); // el rayo continuo avisa solo al empezar
         vx -= facing * w.recoil; fireT = 22; fireSlot = slot;
         if (!w.infinite && g.ammoId != id && g.ammoId != World.EVERYONE) ammo[slot]--; delay[slot] = w.delay; // ammoId: balas infinitas del modo desarrollador
         if (ammo[slot] <= 0) reload[slot] = w.reload;
@@ -251,6 +262,7 @@ public final class Robot {
     private int readyTrap() { for (int i = 0; i < SLOTS; i++) if (loadout[i].trap && loadout[i].charge > 0 && charge[i] >= loadout[i].charge && reload[i] == 0) return i; return -1; }
     /** Arma normal: dispara. Arma con carga: el primer comando carga y, ya cargada, el siguiente la lanza. */
     private void trigger(World g, int s) {
+        if (loadout[s].tele && tpShot != null && !tpShot.dead && tpArmed && windT == 0) { fire(g, s); return; } // TELEPORT ORB en vuelo: aunque esté recargando
         if (reload[s] > 0 || delay[s] > 0 || windT > 0) return;
         if (fireT > 0 || h != STAND_H) fire(g, s); else { windT = WIND; windSlot = s; }
     }
@@ -262,6 +274,7 @@ public final class Robot {
     }
     private void jump(World g) {
         if (rope != 0) { rope = 0; return; }
+        if (snowT > 0) return; // atascado en nieve: no salta
         float k = goo ? .4f : mudT > 0 ? .55f : wet ? .62f : 1; // en el agua, misma altura pero más lento; en POISON WATER saltitos cortos
         if ((grounded || coyote > 0) && slideT == 0) { vy = -JUMP * k; jumping = true; grounded = false; coyote = 0; g.fx(Fx.JUMP, px, py, 0, 0); }
         else if (!grounded && airJumps > 0 && slideT == 0) { airJumps--; vy = -AIR_JUMP * k; jumping = true; rollT = 24; g.fx(Fx.JUMP, px, py - 20, 2, 0); } // doble salto
@@ -360,6 +373,8 @@ public final class Robot {
         if (dir != dirWas) { dirT = 0; dirWas = dir; } else if (dirT < 1000) dirT++;
         boolean fresh = dir != 0 && dirT <= SMASH_WINDOW;
         int pressed = in & ~prev; prev = in;
+        if (whipCd > 0) whipCd--; if (springCd > 0) springCd--; if (whipT > 0) whipT--;
+        if (snowT > 0) { snowT--; if ((pressed & (Input.A | Input.B)) != 0) { snowT = Math.max(0, snowT - 14); g.fx(Fx.SNOW, px, py - 10, 2, id); } if (snowT == 0) g.fx(Fx.SNOW, px, py - 14, 3, id); } // forcejea para salir de la nieve
         if ((pressed & Input.B) != 0 && wallT > 0 && (in & (Input.UP | Input.DOWN)) == 0) {
             vx = -lastWall * WALL_PUSH; vy = -WALL_JUMP; jumping = true; wallLock = 12; facing = -lastWall; wallT = 0; wallDir = 0;
             pressed &= ~Input.B; g.fx(Fx.JUMP, px + lastWall * 7, py - 20, 0, 0);
@@ -376,6 +391,7 @@ public final class Robot {
         }
         if (windT > 0 && --windT == 0) fire(g, windSlot);
         if (heldSlot >= 0 && (in & heldBtn) != 0) trigger(g, heldSlot); else heldSlot = -1;
+        if (heldSlot < 0 && tpShot != null) tpArmed = true;
         if (vy >= 0) jumping = false;
         if (jumping && (in & Input.B) == 0 && vy < -2.2f) vy *= .72f;
 
@@ -386,7 +402,7 @@ public final class Robot {
         } else {
             if (h != STAND_H && free(t, px, py, STAND_H)) h = STAND_H;
             float fast = (in & Input.X) != 0 && dir != 0 && h == STAND_H ? RUN_FAST : 1; // X mantenido + dirección: correr
-            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? (grounded ? .05f : .55f) : mudT > 0 && grounded ? 0f : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
+            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? (grounded ? .05f : .55f) : (mudT > 0 || snowT > 0) && grounded ? 0f : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
             if (wallLock > 0) wallLock--;
             else if (dir != 0 && rope == 0) facing = dir;
             if (rope < 2 && wallLock == 0) {

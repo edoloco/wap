@@ -141,9 +141,10 @@ public final class Shot {
         Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
         if (age == 1) { ang = o != null && o.facing < 0 ? -1 : 1; if (o != null) { x = o.px + ang * 30; y = o.py - 110; } }
         if (age > CLOUD_LIFE) { dead = true; g.fx(Fx.STEAM, x, y, 1, owner); return; }
+        if (blownT > 0) blownT--; else {
         Robot t = null; float best = CLOUD_SEEK; for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = Math.abs(r.px - x) + Math.abs(r.py - 110 - y) * .5f; if (d < best) { best = d; t = r; } }
         if (t != null) { float tx = t.px, ty = t.py - 110; x += Math.max(-3.5f, Math.min(3.5f, tx - x)); y += Math.max(-3, Math.min(3, ty - y)); held = t.id; } // sigue al rival más cercano
-        else if (!g.t.solid((int) (x + ang * 30), (int) y)) x += ang * 2.5f; // si no hay nadie cerca, va derecho hacia donde se disparó
+        else if (!g.t.solid((int) (x + ang * 30), (int) y)) x += ang * 2.5f; } // si no hay nadie cerca, va derecho hacia donde se disparó
         for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < CLOUD_W && r.py > y && r.py < y + 260) r.soak(g);
         for (int i = g.fires.size() - 1; i >= 0; i--) { int[] f = g.fires.get(i); if (Math.abs(f[0] - x) < CLOUD_W && f[1] > y && f[1] < y + 260) g.fires.remove(i); }
     }
@@ -181,6 +182,165 @@ public final class Shot {
             if (d < 20) { o.dead = true; g.fx(Fx.ZAP, o.x, o.y, 2, owner); continue; }
             o.vx += dx / d * 2.4f; o.vy += dy / d * 2.4f; o.stuck = false; }
     }
+    /** Baja hasta el suelo: queda en el último píxel libre sobre él. */
+    void settle(World g) { int n = 0; while (n < 260 && !g.t.solid((int) x, (int) y + 1) && y < g.t.H - 2) { y++; n++; } while (g.t.solid((int) x, (int) y) && y > 2) y--; }
+    /** Cae (con gravedad) hasta tocar el suelo; true al aterrizar. */
+    boolean land(World g) {
+        vy = Math.min(9, vy + .3f); float nx = x + vx, ny = y + vy;
+        if (g.t.solid((int) nx, (int) y)) { vx = 0; nx = x; }
+        if (g.t.solid((int) nx, (int) ny) || age > 240) { x = nx; settle(g); vx = vy = 0; return true; }
+        x = nx; y = ny; if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true; return false;
+    }
+    // ---------- LAVA BUCKET
+    /** El balde se vuelca: dos ríos de lava, uno hacia cada lado (la pendiente decide hacia dónde corren). */
+    void lavaPour(World g) { settle(g); for (int d = -1; d <= 1; d += 2) g.spawn(w.splinter, owner, x, y, d, 0); g.fx(Fx.LAVA, x, y, 0, owner); }
+    public static final int LAVA_FLOW = 110;
+    /** La punta del río de lava: corre pegada al suelo, prefiere bajar, sube escalones de 3 px y se detiene contra una pared. Va dejando lava (World.lavas). */
+    void lavaFlowMove(World g) {
+        if (age == 1) { ang = vx >= 0 ? 1 : -1; settle(g); }
+        if (age > LAVA_FLOW || g.wet(y)) { dead = true; return; }
+        int dir = ang < 0 ? -1 : 1;
+        if (!g.t.solid((int) x, (int) y + 1)) { vy = Math.min(6, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) y + 1)) { vy = 0; break; } y++; } }
+        else { vy = 0;
+            if (hops == 0 && age % 6 == 0) { int a = Shot.ground(g, x + dir * 8, y), b = Shot.ground(g, x - dir * 8, y); if (b > 0 && a > 0 && b > a) { ang = -ang; dir = -dir; hops = 1; } } // la pendiente baja al otro lado: da la vuelta (una vez)
+            for (int k = 0; k < (age % 2 == 0 ? 2 : 1); k++) {
+                if (g.t.solid((int) x + dir, (int) y)) { int up = 0; while (up < 4 && g.t.solid((int) x + dir, (int) y - up)) up++; if (up >= 4) { if (hops == 0) { ang = -ang; dir = -dir; hops = 1; } else { dead = true; return; } break; } y -= up; }
+                x += dir; if (!g.t.solid((int) x, (int) y + 1)) break; } }
+        if (age % 3 == 0) g.lavaAt(x, y, owner);
+        if (age % 4 == 0) g.igniteWood(x + dir * 4, y + 2, 6);
+    }
+    // ---------- SNOWBALL
+    public static final int SNOW_LIFE = 320; public static final float SNOW_R0 = 6, SNOW_R1 = 22;
+    /** Rueda por el suelo y crece; al tocar a un rival le pega más mientras más recorrió y lo deja atascado en nieve. Contra una pared se deshace. */
+    void snowMove(World g) {
+        Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
+        if (age == 1) { ang = o != null && o.facing < 0 ? -1 : vx < 0 ? -1 : 1; if (o != null) { x = o.px + ang * (Robot.HW + 10); y = o.py - SNOW_R0 - 1; } size = SNOW_R0; }
+        float R = size; int dir = ang < 0 ? -1 : 1; spin += dir * .3f * 6 / R;
+        if (age > SNOW_LIFE) { snowBurst(g); return; }
+        vy = Math.min(8, vy + .35f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) (y + R)) || g.t.solid((int) (x - R * .6f), (int) (y + R - 2)) || g.t.solid((int) (x + R * .6f), (int) (y + R - 2))) { vy = 0; break; } y++; }
+        for (int k = 0; k < 3; k++) { float nx = x + dir;
+            if (g.t.solid((int) (nx + dir * R), (int) (y + R * .5f)) || g.t.solid((int) (nx + dir * R), (int) y)) { int up = 0; while (up < 8 && g.t.solid((int) (nx + dir * R), (int) (y + R * .5f - up))) up++;
+                if (up >= 8 || g.t.solid((int) (nx + dir * R), (int) (y - R * .5f - up))) { snowBurst(g); return; } y -= up; }
+            if (g.t.solid((int) x, (int) (y - R))) { y += 1; }
+            x = nx; hops++; }
+        float nr = Math.min(SNOW_R1, SNOW_R0 + hops * .06f); if (nr > size) { float d = nr - size; int up = 0; while (up < (int) Math.ceil(d) + 1 && g.t.solid((int) x, (int) (y + nr))) { y--; up++; } size = nr; R = nr; } // crece y no se hunde
+        float dmg = Math.min(60, w.dmg + hops * .12f);
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < R + Robot.HW && r.py > y - R && r.py - r.h < y + R) {
+            if (r.burnT > 0) r.douse(g); r.damage(g, dmg, dir * w.knock * (.6f + R / SNOW_R1), -2, owner, x, y); r.snowIn(g); snowBurst(g); return; }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < R + f.hw && f.y > y - R && f.top() < y + R) { g.run.hurtAt(g, f, dmg); g.run.freeze(g, f); snowBurst(g); return; }
+        for (Prop p : g.props) if (!p.gone && x + R > p.x && x - R < p.x + p.w && y + R > p.y && y - R < p.y + p.h) { g.hurt(p, dmg); snowBurst(g); return; }
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    void snowBurst(World g) { dead = true; g.fx(Fx.SNOW, x, y, 0, owner).b = size; }
+    // ---------- TESLA COIL
+    public static final int TESLA_LIFE = 360, TESLA_EVERY = 40; public static final float TESLA_R = 180, TESLA_H = 36;
+    /** Cae y se planta en el suelo; cada TESLA_EVERY cuadros lanza un rayo al rival (o enemigo) más cercano que esté a la vista. */
+    void teslaMove(World g) {
+        if (bPhase == 0) { if (land(g)) { bPhase = 1; hops = 0; g.fx(Fx.TESLA, x, y, 0, owner); } return; }
+        if (!g.t.solid((int) x, (int) y + 1)) { bPhase = 0; return; } // le quitaron el suelo: vuelve a caer
+        if (++hops > TESLA_LIFE) { dead = true; g.fx(Fx.ZAP, x, y - TESLA_H, 1, owner); return; }
+        if (hops % TESLA_EVERY != 0) return;
+        float tx = x, ty = y - TESLA_H, best = TESLA_R; Robot tr = null; BaseRun.Foe tf = null;
+        for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = (float) StrictMath.hypot(r.px - tx, r.py - r.h / 2f - ty); if (d < best && g.sight(tx, ty, r.px, r.py - r.h / 2f)) { best = d; tr = r; } }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - tx, fy - ty); if (d < best && g.sight(tx, ty, f.x, fy)) { best = d; tf = f; tr = null; } }
+        if (tr == null && tf == null) return;
+        float ex = tr != null ? tr.px : tf.x, ey = tr != null ? tr.py - tr.h / 2f : (tf.y + tf.top()) / 2f;
+        if (tr != null) { float ovx = tr.vx, ovy = tr.vy; tr.damage(g, w.dmg, 0, 0, owner, ex, ey); tr.vx = ovx; tr.vy = ovy; tr.knockT = 0; tr.stunT = Math.max(tr.stunT, Robot.BOLT_STUN / 2); } // aturde sin empujar: sigue a su alcance
+        else { g.run.hurtAt(g, tf, w.dmg); tf.stunT = Math.max(tf.stunT, Robot.BOLT_STUN / 2); }
+        Fx f = g.fx(Fx.ARC, tx, ty, 2, owner); f.c = ex; f.d = ey; f.b = 1;
+    }
+    // ---------- BLACK HOLE BOMB
+    public static final int HOLE_LIFE = 120; public static final float HOLE_R = 130;
+    /** El agujero negro: 2 s chupando rivales, balas, cajas y enemigos; en el centro quita vida. */
+    void holeMove(World g) {
+        if (age == 1) g.fx(Fx.HOLE, x, y, 0, owner);
+        if (age > HOLE_LIFE) { dead = true; g.fx(Fx.HOLE, x, y, 1, owner); return; }
+        float k = Math.min(1, age / 10f) * Math.min(1, (HOLE_LIFE - age) / 10f + .2f);
+        for (Robot r : g.robots) { if (!r.alive() || r.id == owner || r.caged != null || r.whirl != null || r.bubble != null) continue;
+            float dx = x - r.px, dy = y - (r.py - r.h / 2f), d = (float) StrictMath.hypot(dx, dy); if (d > HOLE_R || d < 1) continue;
+            float p = (.35f + 1.6f * (1 - d / HOLE_R)) * k; r.vx = Math.max(-7, Math.min(7, r.vx + dx / d * p)); r.vy = Math.max(-7, Math.min(7, r.vy + dy / d * p - .25f * k)); if (dy < -6) r.grounded = false;
+            if (d < 26 && age % 10 == 0) { float ovx = r.vx, ovy = r.vy; r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - r.h / 2f); r.vx = ovx; r.vy = ovy; } }
+        for (Shot o : g.shots) if (o != this && !o.dead && o.wait == 0 && !o.w.hole && !o.w.iwall && !o.w.cube && !o.w.trap && !o.w.tesla && !o.w.spring && o.iceT == 0) {
+            float dx = x - o.x, dy = y - o.y, d = (float) StrictMath.hypot(dx, dy); if (d > HOLE_R) continue;
+            if (d < 10) { o.dead = true; g.fx(Fx.TRAP, o.x, o.y, 2, owner); continue; }
+            o.vx += dx / d * 1.4f * k; o.vy += dy / d * 1.4f * k; o.stuck = false; }
+        if (age % 4 == 0) for (Prop p : g.props) if (!p.gone) { float dx = x - (p.x + p.w / 2f), dy = y - (p.y + p.h / 2f), d = (float) StrictMath.hypot(dx, dy); if (d < HOLE_R && d > 8) g.push(p, dx / d * 1.4f, dy / d * 1.4f - .3f); }
+        if (g.run != null && age % 2 == 0) g.run.trapPull(g, x, y + 8, owner);
+    }
+    // ---------- TELEPORT ORB
+    public static final int TELE_LIFE = 70;
+    /** Vuela derecho; al chocar (o al volver a disparar, o al acabarse) lleva a su dueño hasta donde está. */
+    void teleMove(World g) {
+        Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
+        if (o == null || !o.alive() || o.tpShot != this) { dead = true; return; }
+        if (age > TELE_LIFE) { teleport(g); return; }
+        for (int k = 0; k < 2; k++) { float ox = x, oy = y; x += vx / 2; y += vy / 2;
+            if (g.t.solid((int) x, (int) y)) { x = ox; y = oy; teleport(g); return; }
+            for (Robot r : g.robots) if (r.alive() && r.id != owner && r.hits(x, y)) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); x = ox - Math.signum(vx) * 14; teleport(g); return; }
+            if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, 4)) { g.run.hurtAt(g, f, w.dmg); x = ox - Math.signum(vx) * 14; teleport(g); return; } }
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) { dead = true; o.tpShot = null; }
+    }
+    /** Lleva al dueño al orbe: busca cerca un lugar donde quepa; si no hay, el orbe se apaga sin moverlo. */
+    public void teleport(World g) {
+        dead = true; Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; if (o == null) return; if (o.tpShot == this) o.tpShot = null;
+        if (!o.alive()) return;
+        int bx = Math.round(x), by = Math.round(y + o.h / 2f);
+        int[] dys = {0, -6, 6, -12, 12, -20, 20, -30, 30, -42}, dxs = {0, -10, 10, -20, 20};
+        for (int dx : dxs) for (int dy : dys) if (o.fits(g, bx + dx, by + dy)) {
+            g.fx(Fx.TELE, o.px, o.py - o.h / 2f, 0, owner);
+            o.px = bx + dx; o.py = by + dy; o.vx *= .3f; o.vy = 0; o.rope = 0; o.slideT = 0; o.grounded = false;
+            g.fx(Fx.TELE, o.px, o.py - o.h / 2f, 1, owner); return; }
+        g.fx(Fx.TELE, x, y, 2, owner); // no cabe: se apaga
+    }
+    // ---------- SAND STORM
+    public static final int SAND_LIFE = 420, SAND_TICK = 30; public static final float SAND_R = 56;
+    public int blownT; // el viento la está llevando (también a RAIN CLOUD): no sigue su camino
+    /** Nube de arena que avanza lenta a media altura sobre el suelo; tapa la vista y raspa (2 cada medio segundo) a quien esté adentro. */
+    void sandMove(World g) {
+        Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
+        if (age == 1) { ang = o != null && o.facing < 0 ? -1 : vx < 0 ? -1 : 1; if (o != null) { x = o.px + ang * 64; y = o.py - 40; } vx = ang * w.speed; vy = 0; }
+        if (age > SAND_LIFE) { dead = true; g.fx(Fx.SAND, x, y, 0, owner); return; }
+        if (blownT > 0) blownT--;
+        else if (!g.t.solid((int) (x + Math.signum(vx) * SAND_R * .6f), (int) y)) x += vx;
+        int gy = Shot.ground(g, x, y + 20); if (gy < 0) { int n = 0; gy = (int) y; while (n < 140 && !g.t.solid((int) x, gy + 1)) { gy++; n++; } }
+        float want = gy - 40; if (Math.abs(want - y) > 1 && !g.t.solid((int) x, (int) (y + Math.signum(want - y) * 30))) y += Math.signum(want - y);
+        if (age % SAND_TICK != 0) return;
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && StrictMath.hypot(r.px - x, r.py - r.h / 2f - y) < SAND_R + 6) { float ovx = r.vx, ovy = r.vy; r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - r.h / 2f); r.vx = ovx; r.vy = ovy; }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < SAND_R + f.hw && Math.abs((f.y + f.top()) / 2f - y) < SAND_R) g.run.hurtAt(g, f, w.dmg);
+    }
+    // ---------- SPRING MINE
+    public static final int SPRING_LIFE = 900, SPRING_ARM = 25; public static final float SPRING_V = 15.5f;
+    /** Resorte pegado al suelo: a quien lo pisa lo lanza muy alto. Al rival le quita un poco y lo deja sin control un momento; a su dueño, solo lo impulsa. */
+    void springMove(World g) {
+        if (bPhase == 0) { if (land(g)) { bPhase = 1; hops = 0; g.fx(Fx.SPRING, x, y, 0, owner); } return; }
+        if (!g.t.solid((int) x, (int) y + 1)) { bPhase = 0; return; }
+        hops++; if (spin > 0) spin--;
+        if (age > SPRING_LIFE) { dead = true; g.fx(Fx.ROCKS, x, y - 3, .5f, owner); return; }
+        if (hops < SPRING_ARM) return;
+        for (Robot r : g.robots) if (r.alive() && r.springCd == 0 && r.vy >= 0 && Math.abs(r.px - x) < 10 + Robot.HW && Math.abs(r.py - 1 - y) < 5 && r.caged == null && r.bubble == null && r.whirl == null) {
+            if (r.id != owner) { r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - 4); r.thrownT = Math.max(r.thrownT, 30); r.thrownBy = owner; r.vx = Math.signum(r.px - x + .1f) * 1.5f; }
+            r.vy = -SPRING_V; r.grounded = false; r.springCd = 20; spin = 12; g.fx(Fx.SPRING, x, y, 1, r.id); }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - x) < 10 + f.hw && Math.abs(f.y - 1 - y) < 6) { g.run.launchFoe(g, f, 0, w.dmg); spin = 12; g.fx(Fx.SPRING, x, y, 1, -1); }
+    }
+    // ---------- Combo hielo + agua: POISON WATER o el chorro de GEYSER se congelan en una plataforma sólida por un rato
+    public static final int ICE_PLAT = 360;
+    public int iceT, ix, iy, iw, ih;
+    public void freezeWater(World g, int by) {
+        if (iceT > 0) return; iceT = ICE_PLAT; vx = vy = 0;
+        if (w.poison) { iw = Math.round(POISON_R * 2); ih = Math.round(POISON_R); ix = Math.round(x) - iw / 2; iy = Math.round(y) - ih / 2; }
+        else { iw = 20; ih = 96; ix = Math.round(x) - iw / 2; iy = Math.round(y) - ih + 1; }
+        for (Robot r : g.robots) if (r.alive() && r.px + Robot.HW > ix && r.px - Robot.HW < ix + iw && r.py > iy && r.py - r.h < iy + ih) { // quien estaba adentro queda encima (y, en el veneno, congelado)
+            r.py = iy; r.vy = 0; r.goo = false; if (w.poison && r.id != owner) r.chill(g, by); }
+        paintIce(g, true); g.fx(Fx.FREEZE, ix + iw / 2f, iy + ih / 2f, w.poison ? 0 : 1, by);
+    }
+    void iceStep(World g) {
+        if (--iceT <= 0) { paintIce(g, false); dead = true; g.fx(Fx.ICE, ix + iw / 2f, iy + ih / 2f, 2, owner); g.fx(Fx.ICE, ix + iw / 2f, iy + ih / 4f, 2, owner); return; }
+        if (iceT % 10 == 0) paintIce(g, true);
+    }
+    void paintIce(World g, boolean on) {
+        for (int yy = iy; yy < iy + ih; yy++) for (int xx = ix; xx < ix + iw; xx++) { int k = g.t.at(xx, yy);
+            if (on) { if (k == 0 || k == Terrain.DEBRIS || k == Terrain.DECOR) g.t.set(xx, yy, Terrain.KINETIC); } else if (k == Terrain.KINETIC) g.t.set(xx, yy, 0); }
+    }
     void shatter(World g) { dead = true; g.fx(Fx.ICE, x, y, 2, held >= 0 ? held : owner); } // se rompe en píxeles blancos
     /** HURRICANE: tornado grande (4 robots de alto, 3 de ancho) delante de quien lo lanza; se levanta, atrae y eleva a los rivales cercanos. */
     public static final int HURR_LIFE = 210, HURR_GROW = 25; public static final float HURR_H = 4 * Robot.STAND_H, HURR_W = 78;
@@ -209,6 +369,7 @@ public final class Shot {
     public void step(World g) {
         if (wait > 0) { wait--; return; } // cargas del Death Ray que salen después
         age++;
+        if (iceT > 0) { iceStep(g); return; } // POISON WATER o GEYSER congelados: plataforma de hielo
         if (w.drone) { droneMove(g); return; }
         if (w.trap) { trapMove(g); return; }
         if (w.pillar) { pillarMove(g); return; }
@@ -227,6 +388,13 @@ public final class Shot {
         if (w.cloud) { cloudMove(g); return; }
         if (w.boulder) { boulderMove(g); return; }
         if (w.magnet) { magnetMove(g); return; }
+        if (w.lavaFlow) { lavaFlowMove(g); return; }
+        if (w.snow) { snowMove(g); return; }
+        if (w.tesla) { teslaMove(g); return; }
+        if (w.hole) { holeMove(g); return; }
+        if (w.tele) { teleMove(g); return; }
+        if (w.sand) { sandMove(g); return; }
+        if (w.spring) { springMove(g); return; }
         if (w.feather) { if (age == 1) ang = vy * 4 + (x % 3); vy = (float) StrictMath.sin(age * .22f + ang) * 2.2f + .3f; } // la pluma planea ondulando
         if (w.fog && age % 4 == 0) g.fog(x, y, 20, owner); // el vapor deja niebla por donde pasa
         if (w.rock && wait == 0 && g.t.solid((int) x, (int) (y + 8 * size))) { g.fx(Fx.ROCKS, x, y + 4 * size, size, owner); dead = true; return; } // la roca grande se rompe al tocar el suelo con su borde
@@ -266,6 +434,7 @@ public final class Shot {
                 if (w.needle) { x = ox; y = oy; g.frostPowder(x, y, owner); dead = true; return; } // la aguja cae y estalla en polvo blanco
                 if (w.fog) { x = ox; y = oy; fogCloud(g); dead = true; return; }
                 if (w.mud) { x = ox; y = oy; g.mudAt(x, y, owner); dead = true; return; } // la bola de barro deja un charco
+                if (w.lava) { x = ox; y = oy; lavaPour(g); dead = true; return; } // LAVA BUCKET: se vuelca y corre la lava
                 if (w.rock) { x = ox; y = oy; g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return; } // la roca se rompe en piedritas
                 if (w.tower != null) { towers(g, ox, oy); dead = true; return; }
                 if (!w.sticky && w.radius == 0) g.hitProp(x, y, w.dmg, vx, vy);
@@ -329,6 +498,7 @@ public final class Shot {
         if (w.spike) { needleAt(g, r.px, r.py - r.h); dead = true; return true; }
         if (w.fog) { fogCloud(g); dead = true; return true; }
         if (w.mud) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); g.mudAt(r.px, r.py - 2, owner); dead = true; return true; }
+        if (w.lava) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); g.burnChance(r, owner, .6f); x = r.px; y = r.py - 4; lavaPour(g); dead = true; return true; }
         if (w.rock) { r.damage(g, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -1, owner, x, y); g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
         if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
@@ -502,6 +672,7 @@ public final class Shot {
         dead = true;
         if (w.addDirt > 0) { g.t.addDirt((int) x, (int) y, w.addDirt); g.fx(Fx.CHIPS, x, y, 16, 0); return; }
         if (w.radius > 0) g.explode(x, y, w.radius, w.dmg, w.dig, w.knock, owner, w.boomStyle);
+        if (w.splinter != null && w.splinter.hole) { g.spawn(w.splinter, owner, x, y - 4, 0, 0); return; } // BLACK HOLE BOMB: queda el agujero
         if (w.rain) { // MISILE RAIN: si estalla subiendo o en el techo, suelta misiles chicos que caen (sigue siendo lluvia aunque no haya espacio)
             if (vy < 1) for (int i = 0; i < w.nSplinter; i++) g.spawn(w.splinter, owner, x + (i - 1) * 6, y + 6, g.rng.r(-1.2f, 1.2f) + vx * .2f, g.rng.r(.5f, 1.5f));
             return;

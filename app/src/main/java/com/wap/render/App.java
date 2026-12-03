@@ -558,7 +558,15 @@ public final class App {
             case Fx.POWDER: if (f.a == 0) au.play(Audio.PICK); break;
             case Fx.STEAM: if (f.a >= 1) au.play(Audio.WIND); break;
             case Fx.QUAKE: if (f.a == 0) au.play(Audio.BIG); break;
-            case Fx.ARC: au.play(Audio.BLAST); au.play(Audio.ZAP); break;
+            case Fx.ARC: if (f.a == 2) au.play(Audio.ZAP); else { au.play(Audio.BLAST); au.play(Audio.ZAP); } break;
+            case Fx.TELE: if (f.a != 1) au.play(Audio.ZAP); else au.play(Audio.HOOK); break;
+            case Fx.SPRING: au.play(f.a == 1 ? Audio.JUMP : Audio.PICK); break;
+            case Fx.SNOW: if (f.a == 0) au.play(Audio.BOOM); else if (f.a == 1) au.play(Audio.PICK); break;
+            case Fx.HOLE: au.play(f.a == 0 ? Audio.BIG : Audio.BLAST); break;
+            case Fx.LAVA: if (f.a == 0) au.play(Audio.WATER); break;
+            case Fx.FREEZE: au.play(Audio.PICK); au.play(Audio.BOOM); break;
+            case Fx.TESLA: au.play(Audio.ZAP); break;
+            case Fx.SAND: au.play(Audio.WIND); break;
             case Fx.GUST: if (f.a != 3 && f.a != 2) au.play(Audio.WIND); break;
             case Fx.SHOCK: au.play(f.a == 0 ? Audio.ZAP : Audio.PICK); break;
             case Fx.MUD: au.play(Audio.PICK); break;
