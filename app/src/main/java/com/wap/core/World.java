@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 47;
+    public static final int RULES = 48;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -215,9 +215,9 @@ public final class World {
     }
     /** LAVA BUCKET: lava sobre el suelo {x, y, edad, dueño}: quema a quien la pisa (no a su dueño) y prende la madera; al enfriarse queda roca negra
      *  (en las bases, donde el terreno no cambia, solo se apaga). El agua y el hielo la enfrían de inmediato. */
-    public final ArrayList<int[]> lavas = new ArrayList<>(); public static final int LAVA_LIFE = 300, LAVA_TICK = 15, LAVA_MAX = 180;
+    public final ArrayList<int[]> lavas = new ArrayList<>(); public static final int LAVA_LIFE = 300, LAVA_TICK = 15, LAVA_MAX = 400;
     public void lavaAt(float x, float y, int owner) {
-        for (int[] l : lavas) if (Math.abs(l[0] - x) < 3 && Math.abs(l[1] - y) < 3) return;
+        for (int i = Math.max(0, lavas.size() - 40); i < lavas.size(); i++) { int[] l = lavas.get(i); if (Math.abs(l[0] - x) < 2 && Math.abs(l[1] - y) < 2) return; }
         if (lavas.size() < LAVA_MAX) lavas.add(new int[]{(int) x, (int) y, 0, owner});
     }
     void stepLavas() {
@@ -233,10 +233,9 @@ public final class World {
     }
     /** La lava se enfría: un montoncito de roca negra (tierra oscura, se puede romper) sobre el suelo. */
     void coolLava(int[] l) {
-        fx(Fx.LAVA, l[0], l[1], 1, -1);
+        if ((l[0] + l[1]) % 4 == 0) fx(Fx.LAVA, l[0], l[1], 1, -1);
         if (t.locked) return;
-        int hh = 4 + (int) (Pillar.jag(l[0], l[1]) * 3); // costra irregular de 4 a 6 px
-        for (int dy = -hh; dy <= 0; dy++) for (int dx = -5; dx <= 5; dx++) if (dx * dx * hh * hh + dy * dy * 25 <= 25 * hh * hh && t.at(l[0] + dx, l[1] + dy) == 0) {
+        for (int dy = -3; dy <= 0; dy++) for (int dx = -2; dx <= 2; dx++) if (dx * dx + (dy + 1.5f) * (dy + 1.5f) <= 6.5f && t.at(l[0] + dx, l[1] + dy) == 0) { // costra pareja: los trozos seguidos forman una línea de roca
             float j = Pillar.jag(l[0] + dx, l[1] + dy); t.put(l[0] + dx, l[1] + dy, Terrain.EARTH, j < .45f ? 0xFF1C1A1B : j < .8f ? 0xFF2B2728 : j < .95f ? 0xFF3C3533 : 0xFF6A2A14, true); } // basalto, con alguna brasa
         t.markArea(l[0] - 6, l[1] - 8, l[0] + 6, l[1] + 1);
     }
@@ -314,7 +313,7 @@ public final class World {
     void stepGoo() {
         for (Robot r : robots) {
             boolean in = false; Shot by = null;
-            if (r.alive()) for (Shot s : shots) if (s.w.poison && !s.dead && s.iceT == 0 && s.owner != r.id) { float dx = r.px - s.x, dy = r.py - r.h / 2f - s.y; if (dx * dx + dy * dy < (Shot.POISON_R + 6) * (Shot.POISON_R + 6)) { in = true; by = s; break; } }
+            if (r.alive()) for (Shot s : shots) if (s.w.poison && !s.dead && s.iceT == 0 && s.sucked == null && s.owner != r.id) { float dx = r.px - s.x, dy = r.py - r.h / 2f - s.y; if (dx * dx + dy * dy < (Shot.POISON_R + 6) * (Shot.POISON_R + 6)) { in = true; by = s; break; } }
             if (r.goo && !in && r.alive()) r.soak(this);
             r.goo = in;
             if (in && tick % Shot.POISON_TICK == 0) { float ovx = r.vx, ovy = r.vy; r.damage(this, Shot.POISON_DMG, 0, 0, by.owner, r.px, r.py - r.h); r.vx = ovx; r.vy = ovy; } // de a 5 cada segundo, sin empujón (si no, flotando saldría disparado)

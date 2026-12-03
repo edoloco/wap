@@ -919,7 +919,19 @@ public class Sim {
         w=flat();a=w.robots[0];b=w.robots[1];b.px=900;run(w,0,40);b.invuln=0;b.hp=400;h0=b.hp;w.fog(880,560,30,0);w.fog(920,560,30,0);w.fog(960,560,30,0);w.spawn(W("FLAMER"),0,820,560,6,0);int booms=0;pic=false;
         for(int i=0;i<30;i++){w.step(new int[2]);for(Fx f:w.fx)if(f.type==Fx.EXPLODE)booms++;if(!pic&&booms>=2){pic=true;shotPng(w,900,520,out,"94_niebla_explota.png");}}
         check(booms>=3&&w.fogs.isEmpty()&&h0-b.hp>10,"combo: el fuego hace explotar la niebla en cadena ("+booms+" explosiones, "+(h0-b.hp)+")");
-        // en las bases: la lava no cambia el terreno
+        // la lava que cae por un borde queda como una línea continua
+        {World w7=flat();for(int y=540;y<600;y++)for(int x=14;x<700;x++)w7.t.m[y*1800+x]=1;w7.robots[0].px=300;w7.robots[0].py=540;w7.robots[1].px=1500;run(w7,0,5);w7.spawn(W("LAVA BUCKET").splinter,0,660,539,1,0);run(w7,0,120);
+            int gaps=0;for(int y=546;y<596;y++){boolean any=false;for(int[] l:w7.lavas)if(Math.abs(l[1]-y)<=2&&l[0]>=698&&l[0]<=712)any=true;if(!any)gaps++;}check(gaps==0,"la lava que cae por el borde no deja huecos ("+gaps+")");shotPng(w7,700,560,out,"95_lava_cae.png");
+            run(w7,0,320);gaps=0;for(int y=546;y<596;y++){boolean any=false;for(int x=696;x<716;x++)if(w7.t.at(x,y)==Terrain.EARTH)any=true;if(!any)gaps++;}check(gaps==0,"y al enfriarse queda una línea de roca ("+gaps+" huecos)");
+            int gx=0;for(int x=664;x<698;x++){boolean any=false;for(int y=532;y<540;y++)if(w7.t.at(x,y)==Terrain.EARTH)any=true;if(!any)gx++;}check(gx==0,"también por el suelo, sin huecos ("+gx+")");shotPng(w7,700,560,out,"96_lava_roca_linea.png");}
+        // VACUUM y BLACK HOLE BOMB se tragan las armas; a los jugadores les quitan vida
+        {World w8=flat();Robot a8=w8.robots[0],b8=w8.robots[1];a8.px=300;b8.px=1500;run(w8,0,40);Shot hl=w8.spawn(W("BLACK HOLE BOMB").splinter,0,900,540,0,0);
+            Shot bl=w8.spawn(W("RIFLE"),1,700,545,34,0),gr=w8.spawn(W("GRENADE"),1,820,520,3,0),tc8=w8.spawn(W("TESLA COIL"),1,950,560,0,0),bb=w8.spawn(W("BOOBLE SEAL"),1,850,540,1,0);boolean shrank=false;
+            for(int i=0;i<60;i++){w8.step(new int[2]);if(bl.sucked!=null&&bl.suckR<bl.suckR0*.5f)shrank=true;if(i==6)shotPng(w8,900,520,out,"97_hoyo_traga.png");}
+            check(bl.dead&&gr.dead&&tc8.dead&&bb.dead&&shrank,"BLACK HOLE BOMB se traga hasta las balas rápidas, bombas, torres y burbujas (desaparecen en el centro)");
+            int nb=0;for(Shot sh:w8.shots)if(!sh.w.hole)nb++;check(nb==0,"no queda nada afuera");}
+        {World w9=flat();Robot a9=w9.robots[0],b9=w9.robots[1];a9.px=300;b9.px=905;run(w9,0,40);b9.invuln=0;b9.hp=400;w9.spawn(W("VACUUM"),0,900,560,0,0);Shot bl=w9.spawn(W("BAZOOKA"),1,760,560,4,0);run(w9,0,120);
+            check(bl.dead&&b9.hp<400,"VACUUM se traga el cohete y le quita vida al que está en el centro ("+(400-b9.hp)+")");}
         determinismNew();
     }
     static void determinismNew(){
