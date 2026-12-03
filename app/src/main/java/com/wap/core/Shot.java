@@ -136,12 +136,14 @@ public final class Shot {
     }
     /** RAIN CLOUD: nube sobre el rival más cercano que lo sigue 5 s; la lluvia moja a quien esté debajo (no a quien la lanzó) y apaga el fuego. */
     public static final int CLOUD_LIFE = 300; public static final float CLOUD_W = 34;
+    public static final float CLOUD_SEEK = 400;
     void cloudMove(World g) {
         Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
-        if (age == 1) { held = -1; float best = 1e9f; if (o != null) { x = o.px; y = o.py - 110; } for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = Math.abs(r.px - x); if (d < best) { best = d; held = r.id; } } if (held >= 0) { x = g.robots[held].px; y = g.robots[held].py - 110; } } // aparece sobre el rival
+        if (age == 1) { ang = o != null && o.facing < 0 ? -1 : 1; if (o != null) { x = o.px + ang * 30; y = o.py - 110; } }
         if (age > CLOUD_LIFE) { dead = true; g.fx(Fx.STEAM, x, y, 1, owner); return; }
-        Robot t = held >= 0 && held < g.robots.length ? g.robots[held] : null;
-        if (t != null && t.alive()) { float tx = t.px, ty = t.py - 110; x += Math.max(-3, Math.min(3, tx - x)); y += Math.max(-3, Math.min(3, ty - y)); }
+        Robot t = null; float best = CLOUD_SEEK; for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = Math.abs(r.px - x) + Math.abs(r.py - 110 - y) * .5f; if (d < best) { best = d; t = r; } }
+        if (t != null) { float tx = t.px, ty = t.py - 110; x += Math.max(-3.5f, Math.min(3.5f, tx - x)); y += Math.max(-3, Math.min(3, ty - y)); held = t.id; } // sigue al rival más cercano
+        else if (!g.t.solid((int) (x + ang * 30), (int) y)) x += ang * 2.5f; // si no hay nadie cerca, va derecho hacia donde se disparó
         for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < CLOUD_W && r.py > y && r.py < y + 260) r.soak(g);
         for (int i = g.fires.size() - 1; i >= 0; i--) { int[] f = g.fires.get(i); if (Math.abs(f[0] - x) < CLOUD_W && f[1] > y && f[1] < y + 260) g.fires.remove(i); }
     }
@@ -161,15 +163,23 @@ public final class Shot {
         for (Prop p : g.props) if (!p.gone && x + R > p.x && x - R < p.x + p.w && y + R > p.y && y - R < p.y + p.h) g.hurt(p, 60); // rompe cajas
         vx = dir * 4;
     }
-    /** MAGNET: imán que avanza un poco y queda 5 s: atrae las balas, misiles y bombas (armas normales) del rival, las desvía y se las traga. */
-    public static final float MAG_R = 120; public static final int MAG_LIFE = 300;
+    /** MAGNET: imán proyectil que va hacia el rival más cercano (dobla de a poco); en el camino atrae y se traga las balas, misiles y bombas (armas normales) de los rivales. Al pegar quita 20. */
+    public static final float MAG_R = 120, MAG_V = 4.2f; public static final int MAG_LIFE = 360;
     void magnetMove(World g) {
         if (age > MAG_LIFE) { dead = true; g.fx(Fx.ZAP, x, y, 1, owner); return; }
-        if (!g.t.solid((int) (x + vx), (int) y)) x += vx; vx *= .95f; y += (float) StrictMath.sin(age * .08f) * .3f;
+        float tx = 0, ty = 0, best = 1e9f;
+        for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = (float) StrictMath.hypot(r.px - x, r.py - r.h / 2f - y); if (d < best) { best = d; tx = r.px; ty = r.py - r.h / 2f; } }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - x, fy - y); if (d < best) { best = d; tx = f.x; ty = fy; } }
+        if (age == 1 && vx == 0 && vy == 0) vx = MAG_V;
+        if (best < 1e9f) { float dx = tx - x, dy = ty - y, d = Math.max(1, (float) StrictMath.hypot(dx, dy)); vx += dx / d * .35f; vy += dy / d * .35f; } // busca al más cercano
+        float sp = (float) StrictMath.hypot(vx, vy); if (sp > MAG_V) { vx = vx / sp * MAG_V; vy = vy / sp * MAG_V; }
+        float nx = x + vx, ny = y + vy; if (g.t.solid((int) nx, (int) ny)) { dead = true; g.fx(Fx.ZAP, x, y, 1, owner); return; } x = nx; y = ny;
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && r.hits(x, y)) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); dead = true; g.fx(Fx.ZAP, x, y, 1, owner); return; }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, 6)) { g.run.hurtAt(g, f, w.dmg); dead = true; g.fx(Fx.ZAP, x, y, 1, owner); return; }
         for (Shot o : g.shots) if (o != this && !o.dead && o.wait == 0 && o.owner != owner && o.w.element == Wpn.E_NORMAL && !o.w.cube && !o.w.trap) {
             float dx = x - o.x, dy = y - o.y, d = (float) StrictMath.hypot(dx, dy); if (d > MAG_R) continue;
-            if (d < 12) { o.dead = true; g.fx(Fx.ZAP, o.x, o.y, 2, owner); continue; }
-            o.vx += dx / d * 1.5f; o.vy += dy / d * 1.5f; o.stuck = false; }
+            if (d < 20) { o.dead = true; g.fx(Fx.ZAP, o.x, o.y, 2, owner); continue; }
+            o.vx += dx / d * 2.4f; o.vy += dy / d * 2.4f; o.stuck = false; }
     }
     void shatter(World g) { dead = true; g.fx(Fx.ICE, x, y, 2, held >= 0 ? held : owner); } // se rompe en píxeles blancos
     /** HURRICANE: tornado grande (4 robots de alto, 3 de ancho) delante de quien lo lanza; se levanta, atrae y eleva a los rivales cercanos. */

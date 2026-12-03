@@ -505,9 +505,11 @@ public final class Renderer {
             }
         for (Prop p : w.props) if (!p.gone && p.x < x0 + vw && p.x + p.w > x0 && p.y < y0 + vh && p.y + p.h > y0) { prop(g, p); damage(g, p); }
         for (World.Pillar p : w.pillars) if (p.wait == 0 && p.h > 0) pillar(g, w, p); // GROUND BENDER: opaco, con el terreno
-        for (int[] m : w.muds) { float k = Math.min(1, Math.min(m[2] / 8f, (World.MUD_LIFE - m[2]) / 30f)); // MUD BALL: charco de barro
-            g.poly(ellipse(m[0], m[1] - 1, World.MUD_W * k, 4 * k), 0xEE5A3C20, 0xFF3A2410, 1); g.poly(ellipse(m[0] - 6, m[1] - 2, World.MUD_W * .5f * k, 1.6f * k), 0xAA8E6A44, 0, 0);
-            for (int i = 0; i < 2; i++) { float mt = ((m[2] + i * 17) % 40) / 40f; g.circle(m[0] - 12 + i * 20, m[1] - 2 - mt * 3, 1.5f, alpha(0xFF8E6A44, 1 - mt), 0, 0); } }
+        for (int[] m : w.muds) { float k = Math.min(1, Math.min(m[2] / 8f, (World.MUD_LIFE - m[2]) / 30f)); // MUD BALL: charco de barro irregular
+            int n = 16; float[] p = new float[n * 2], q = new float[n * 2];
+            for (int i = 0; i < n; i++) { float an = i * 6.2832f / n, rr = World.MUD_W * k * (.7f + .45f * World.Pillar.jag(m[0], i)); p[2 * i] = m[0] + (float) Math.cos(an) * rr; p[2 * i + 1] = m[1] - 1 + (float) Math.sin(an) * rr * (.12f + .08f * World.Pillar.jag(m[1], i)); q[2 * i] = m[0] - 4 + (p[2 * i] - m[0]) * .55f; q[2 * i + 1] = m[1] - 2 + (p[2 * i + 1] - m[1] + 1) * .5f; }
+            g.poly(p, 0xEE5A3C20, 0xFF3A2410, 1); g.poly(q, 0x998E6A44, 0, 0);
+            for (int i = 0; i < 3; i++) { float mt = ((m[2] + i * 17) % 40) / 40f; g.circle(m[0] - 16 + i * 14, m[1] - 2 - mt * 3, 1.5f, alpha(0xFF8E6A44, 1 - mt), 0, 0); } }
         if (w.run != null) baseThings(g, w);
         for (P p : ps) if (p.kind == CHUNK) {
             g.save(); g.translate(p.x, p.y); g.rotate(p.rot); float z = p.size, k = p.slot % 3 * .2f + .6f;
@@ -1085,20 +1087,23 @@ public final class Renderer {
                 g.line(x0 + hw * .5f, top + 10, x0 + 3, s.y - 3, 0xFF7FC4F0, 1); g.line(x0 + hw * 1.3f, top + 12, x0 + Shot.WALL_W - 3, s.y - 3, 0xFF7FC4F0, 1);
                 g.rect(x0 + 4, top + 6, 2, s.wallH * .5f, 0x88FFFFFF); break; }
             case Wpn.POISON: break; // se dibuja delante de los robots
-            case Wpn.VACUUM: { float k = Math.min(1, Math.min(s.age / 10f, (Shot.VAC_LIFE - s.age) / 15f)); // remolino chico que chupa
-                for (int i = 0; i < 4; i++) { float rr = (6 + i * 7) * k, a0 = -s.age * (.35f - i * .05f) + i; g.poly(ellipse(s.x, s.y, rr, rr * .55f), 0, alpha(0xFFB8C6D2, .8f - i * .15f), 1.4f); g.line(s.x + (float) Math.cos(a0) * rr, s.y + (float) Math.sin(a0) * rr * .55f, s.x + (float) Math.cos(a0 + 1) * rr, s.y + (float) Math.sin(a0 + 1) * rr * .55f, 0xEEFFFFFF, 1.6f); }
-                g.circle(s.x, s.y, 3, 0xFF5E6870, 0, 0); break; }
+            case Wpn.VACUUM: { float k = Math.min(1, Math.min(s.age / 10f, (Shot.VAC_LIFE - s.age) / 15f)); // agujero negro morado que traga
+                for (int i = 0; i < 26; i++) { float t = ((s.age * 2 + i * 13) % 60) / 60f, an = i * 2.4f + s.age * .12f + t * 3, rr = (34 - 26 * t) * k; // partículas que caen en espiral
+                    g.rect(s.x + (float) Math.cos(an) * rr - 1, s.y + (float) Math.sin(an) * rr * .6f - 1, 2, 2, alpha(i % 3 == 0 ? 0xFFE0A0FF : 0xFF9A4CE0, (.3f + .7f * t) * k)); }
+                g.poly(ellipse(s.x, s.y, 22 * k, 9 * k), 0, alpha(0xFFB46BFF, .7f * k), 2); // anillo
+                g.circle(s.x, s.y, 12 * k, 0xFF3A1060, 0, 0); g.circle(s.x, s.y, 9 * k, 0xFF14041E, 0, 0); g.circle(s.x, s.y, 6 * k, 0xFF000000, 0, 0); break; }
             case Wpn.FEATHER: { g.save(); g.translate(s.x, s.y); g.rotate(a); // pluma cortante
                 g.poly(new float[]{9, 0, 3, -3, -6, -2.5f, -9, 0, -6, 2.5f, 3, 3}, 0xFFF4F6F8, 0xFF7A8A98, 1); g.line(-10, 0, 9, 0, 0xFF8A9AA8, .8f); for (int i = -6; i < 6; i += 3) { g.line(i, 0, i - 2, -2.5f, 0xFFB8C4D0, .6f); g.line(i, 0, i - 2, 2.5f, 0xFFB8C4D0, .6f); } g.restore(); break; }
-            case Wpn.GEYSER:
-                if (s.bPhase == 0) { g.circle(s.x, s.y, 5, 0xFF3F8FE0, 0xFF16407A, 1); g.circle(s.x - 1.5f, s.y - 1.5f, 1.6f, 0xFFFFFFFF, 0, 0); }
-                else if (s.bPhase == 1) { float k = s.hops / (float) Shot.GEY_WAIT; g.poly(ellipse(s.x, s.y - 1, 12 + 4 * k, 3), 0xCC3F8FE0, 0xFF16407A, 1); // charco que burbujea más y más
-                    for (int i = 0; i < 3; i++) { float t = ((s.hops * (1 + k * 2) + i * 13) % 20) / 20f; g.circle(s.x - 8 + i * 8, s.y - 2 - t * (6 + 10 * k), 1.5f + k, alpha(0xFFBFE4FF, 1 - t), 0, 0); } }
-                else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // chorro hacia arriba
-                    g.poly(new float[]{s.x - 10, s.y, s.x - 13, s.y - H * .6f, s.x - 8, s.y - H, s.x + 8, s.y - H, s.x + 13, s.y - H * .6f, s.x + 10, s.y}, 0xDD3F8FE0, 0xFF16407A, 1.2f);
-                    for (int i = 0; i < 4; i++) { float t = ((s.hops * 9 + i * 23) % 100) / 100f; g.line(s.x - 6 + i * 4, s.y - H * t, s.x - 6 + i * 4, s.y - H * t - 14, 0xCCFFFFFF, 1.2f); }
-                    for (int i = 0; i < 5; i++) g.circle(s.x - 12 + i * 6, s.y - H - 3 + (float) Math.sin(s.hops * .5f + i) * 3, 3.5f, 0xFFBFE4FF, 0, 0); }
-                break;
+            case Wpn.GEYSER: { int[] pal = {0xFFFFFFFF, 0xFFBFE4FF, 0xFF7FC4F0, 0xFF3F8FE0, 0xFF2A6CC0}; // hecho de píxeles blancos, celestes y azules
+                if (s.bPhase == 0) { for (int i = 0; i < 9; i++) g.rect(s.x - 4 + (i % 3) * 3, s.y - 4 + (i / 3) * 3, 3, 3, pal[1 + (i + s.age / 3) % 4]); }
+                else if (s.bPhase == 1) { float k = s.hops / (float) Shot.GEY_WAIT; // el suelo burbujea más y más
+                    for (int i = 0; i < 8 + (int) (14 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + (i * 5) % 24, s.y - 2 - t * (4 + 12 * k), 2, 2, pal[(i + s.hops / 4) % 5]); }
+                    for (int i = 0; i < 8; i++) g.rect(s.x - 12 + i * 3, s.y - 2, 3, 2, pal[2 + (i + s.hops / 6) % 3]); }
+                else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de píxeles que sube
+                    for (int i = 0; i < 460; i++) { float t = (s.hops * (.04f + .02f * World.Pillar.jag(i, 3)) + World.Pillar.jag(i, 2)) % 1f, yy = s.y - H * t, w2 = 13 + 4 * (float) Math.sin(t * 6 + s.hops * .3f), xx = s.x + (World.Pillar.jag(i, 1) - .5f) * 2 * w2;
+                        int c = pal[(i + (int) (t * 10)) % 5]; if (t > .85f) c = pal[i % 2]; g.rect(xx - 1.5f, yy - 1.5f, 3.2f, 3.2f, c); }
+                    for (int i = 0; i < 30; i++) { float a2 = i * .7f + s.hops * .2f, rr = 6 + (i % 5) * 4; g.rect(s.x + (float) Math.cos(a2) * rr * 1.6f, s.y - H - 4 + (float) Math.sin(a2) * rr * .5f, 2, 2, pal[i % 3]); } } // espuma arriba
+                break; }
             case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
                 for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
                 int[] cx = {-22, -8, 8, 22, 0}, cy = {2, -6, -6, 2, -12}, cr = {12, 15, 15, 12, 11};
@@ -1108,10 +1113,9 @@ public final class Renderer {
             case Wpn.BOULDER: { float R = Shot.BOULDER_R; g.save(); g.translate(s.x, s.y); g.rotate(s.spin); // peñasco que rueda
                 float[] p = new float[20]; for (int i = 0; i < 10; i++) { float ra = i * .628f, k = .86f + .14f * ((i * 7 % 5) / 5f); p[2 * i] = (float) Math.cos(ra) * R * k; p[2 * i + 1] = (float) Math.sin(ra) * R * k; }
                 g.poly(p, 0xFF7E7468, INK, 1.4f); g.circle(-R * .3f, -R * .3f, R * .35f, 0xFF9E9488, 0, 0); g.line(-R * .4f, R * .2f, R * .3f, R * .5f, 0xFF4E463E, 1.2f); g.line(R * .1f, -R * .6f, R * .5f, -R * .1f, 0xFF4E463E, 1); g.restore(); break; }
-            case Wpn.MAGNET: { float k = Math.min(1, Math.min(s.age / 10f, (Shot.MAG_LIFE - s.age) / 15f)); // imán de herradura con su campo
-                for (int i = 1; i <= 3; i++) { float rr = (12 + i * 10 + (s.age % 20) * .5f) * k; g.poly(ellipse(s.x, s.y, rr, rr * .7f), 0, alpha(0xFF8FD8FF, .35f / i), 1); }
-                g.rect(s.x - 8, s.y - 8, 5, 12, 0xFFD83A3A); g.rect(s.x + 3, s.y - 8, 5, 12, 0xFF3A6AD8); g.rect(s.x - 8, s.y + 2, 16, 5, 0xFF8E9096);
-                g.rect(s.x - 8, s.y - 10, 5, 3, 0xFFE8E8EC); g.rect(s.x + 3, s.y - 10, 5, 3, 0xFFE8E8EC); break; }
+            case Wpn.MAGNET: { // imán proyectil: herradura que gira hacia donde va, con su campo
+                for (int i = 1; i <= 2; i++) { float rr = 10 + i * 8 + (s.age % 16) * .5f; g.poly(ellipse(s.x, s.y, rr, rr * .7f), 0, alpha(0xFF8FD8FF, .35f / i), 1); }
+                g.save(); g.translate(s.x, s.y); g.rotate(a + 1.5708f); g.rect(-7, -7, 4, 11, 0xFFD83A3A); g.rect(3, -7, 4, 11, 0xFF3A6AD8); g.rect(-7, 2, 14, 4, 0xFF8E9096); g.rect(-7, -9, 4, 2.5f, 0xFFE8E8EC); g.rect(3, -9, 4, 2.5f, 0xFFE8E8EC); g.restore(); break; }
             case Wpn.FOG: for (int i = 0; i < 4; i++) { float fa = s.age * .3f + i * 1.57f; g.circle(s.x - Math.signum(s.vx) * i * 5 + (float) Math.cos(fa) * 3, s.y + (float) Math.sin(fa) * 3, 7 - i, 0xBB8A3CC4, 0, 0); } break; // vapor morado que avanza
             case Wpn.ROCK: { // roca gris irregular (tamaño propio de cada una)
                 float rr = 8 * s.size; int sd = (int) (s.size * 97); float[] p = new float[18];

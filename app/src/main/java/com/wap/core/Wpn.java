@@ -138,9 +138,9 @@ public final class Wpn {
             new Wpn("FEATHER BLADES", "Plumas cortantes que planean ondulando como hojas al viento").mag(3, 12, 120).shot(3, 14, 5).phys(.01f, 0, .995f).hit(6, 0, .3f).fuse(80).look(FEATHER),
             new Wpn("GEYSER", "Marca un punto del suelo: a los 2 s sale un chorro que lanza hacia arriba y moja").mag(2, 30, 180).shot(1, 0, 5).phys(.3f, 0, 1).hit(15, 0, 0).look(GEYSER),
             new Wpn("RAIN CLOUD", "Nube que sigue al rival y lo deja mojado").mag(1, 40, 260).shot(1, 0, 0).hit(0, 0, 0).look(CLOUD),
-            new Wpn("MUD BALL", "Bola de barro que deja un charco: quien lo pisa camina lento y salta bajo").mag(2, 25, 150).shot(1, 0, 6).phys(.3f, 0, 1).hit(8, 0, .5f).look(MUD),
+            new Wpn("MUD BALL", "Bola de barro que deja un charco: quien lo pisa queda pegado y solo da saltitos").mag(2, 25, 150).shot(1, 0, 6).phys(.3f, 0, 1).hit(8, 0, .5f).look(MUD),
             new Wpn("BOULDER", "Roca grande que rueda por el suelo y rompe lo que encuentra").mag(1, 40, 220).shot(1, 0, 4).hit(35, 0, 3).look(BOULDER),
-            new Wpn("MAGNET", "Imán que atrae y se traga las balas, misiles y bombas del rival").mag(1, 40, 220).shot(1, 0, 3.5f).phys(0, 0, .95f).hit(0, 0, 0).look(MAGNET),
+            new Wpn("MAGNET", "Imán que va hacia el rival más cercano y en el camino se traga sus balas, misiles y bombas").mag(1, 40, 220).shot(1, 0, 4.2f).phys(0, 0, 1).hit(20, 0, 1).look(MAGNET),
             new Wpn("ICE SHOTTER", "Cristales de hielo; con tres seguidos el rival se congela").mag(3, 12, 110).shot(1, 0, 9.5f).phys(0, 0, 1).hit(7, 0, .8f).fuse(70).look(SHARD),
             new Wpn("FLAME TOWER", "Bola de fuego que cae y levanta llamas por todo el suelo").mag(2, 40, 170).shot(1, 2, 6).phys(.2f, 0, 1).hit(8, 0, 1).look(FIREBALL).lob(14),
         };

@@ -386,7 +386,7 @@ public final class Robot {
         } else {
             if (h != STAND_H && free(t, px, py, STAND_H)) h = STAND_H;
             float fast = (in & Input.X) != 0 && dir != 0 && h == STAND_H ? RUN_FAST : 1; // X mantenido + dirección: correr
-            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? (grounded ? .05f : .55f) : mudT > 0 && grounded ? .3f : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
+            float target = dir * (RUN + (12 - armorCount()) * .035f) * (h != STAND_H ? .6f : 1) * fast * (goo ? (grounded ? .05f : .55f) : mudT > 0 && grounded ? 0f : slow() ? .65f : 1); // en el agua (o MOJADO) se avanza más lento; en POISON WATER, muy lento
             if (wallLock > 0) wallLock--;
             else if (dir != 0 && rope == 0) facing = dir;
             if (rope < 2 && wallLock == 0) {
