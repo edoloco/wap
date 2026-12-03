@@ -808,6 +808,9 @@ public final class Renderer {
             case Wpn.FIREBALL: g.glow(s.x, s.y, 14 + s.age / 2 % 2 * 2, 0xEEFF6A10); g.glow(s.x, s.y, 7, 0xFFFFE07A); break;
             case Wpn.PILLAR: tongue(g, s.x, s.y, s.tongueStage(), s.age, (int) s.x, 1); break; // lengua de fuego en 5 etapas, hecha de fuego como el napalm
             case Wpn.JET: break;
+            case Wpn.GEYSER: if (s.bPhase == 2) { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; if (H < 4) break; // como el PROTON RAY, pero vertical y celeste
+                    g.glow(s.x, s.y - H / 2, 22, 0x332FA8FF); proton(g, s.x, s.y, s.x, s.y - H, s.hops, 0xFF5FD0FF, 0xFF2A8CFF, 0xFFE8FAFF);
+                    g.glow(s.x, s.y - 2, 16, 0xAA7FD8FF); g.glow(s.x, s.y - H, 14, 0xCCBFEFFF); } break;
             case Wpn.LAVAF: g.glow(s.x, s.y - 3, 9, 0xBBFF7A1A); break;
             case Wpn.LAVA: g.glow(s.x, s.y - 4, 6, 0x88FF7A1A); break;
             case Wpn.TESLA: if (s.bPhase == 1) { int ph = s.hops % Shot.TESLA_EVERY; float k = ph < 8 ? 1 - ph / 8f : .25f + .1f * (float) Math.sin(s.hops * .6f); g.glow(s.x, s.y - Shot.TESLA_H, 10 + 10 * k, alpha(0xFF9FD0FF, .5f + .5f * k));
@@ -1059,7 +1062,9 @@ public final class Renderer {
         return 0xFF000000 | (int) (255 * (1 - k)) << 16 | (int) (42 + 213 * k) << 8 | 42;
     }
     /** Rayo de protones como el de los cazafantasmas: dos hebras naranja y roja que se retuercen, con arcos eléctricos celestes. */
-    void proton(Gfx g, float x0, float y0, float x1, float y1, int tick) {
+    void proton(Gfx g, float x0, float y0, float x1, float y1, int tick) { proton(g, x0, y0, x1, y1, tick, 0xFFFF7A14, 0xFFFF3A1A, 0xFFFFE9B8); }
+    /** Rayo trenzado del PROTON RAY; c0, c1 y core: colores de las dos hebras y del centro (el GEYSER lo usa celeste y vertical). */
+    void proton(Gfx g, float x0, float y0, float x1, float y1, int tick, int c0, int c1, int core) {
         float dx = x1 - x0, dy = y1 - y0, L = Math.max(1, (float) Math.hypot(dx, dy)), nx = -dy / L, ny = dx / L; int n = Math.max(6, (int) (L / 5));
         for (int strand = 0; strand < 2; strand++) {
             float[] q = new float[(n + 1) * 2];
@@ -1068,12 +1073,12 @@ public final class Renderer {
                 float o = env * (float) Math.sin(t * L / 13f - tick * .55f + strand * Math.PI) + (strand == 0 ? 0 : env * .3f * (float) Math.sin(t * L / 5f + tick));
                 q[i * 2] = x0 + dx * t + nx * o; q[i * 2 + 1] = y0 + dy * t + ny * o;
             }
-            int c = strand == 0 ? 0xFFFF7A14 : 0xFFFF3A1A;
+            int c = strand == 0 ? c0 : c1;
             for (int i = 0; i < n; i++) {
                 float ax = q[i * 2], ay = q[i * 2 + 1], bx = q[i * 2 + 2], by = q[i * 2 + 3];
                 g.line(ax, ay, bx, by, alpha(c, .28f), strand == 0 ? 8 : 6);
                 g.line(ax, ay, bx, by, alpha(c, .9f), strand == 0 ? 3.2f : 2.2f);
-                if (strand == 0) g.line(ax, ay, bx, by, 0xFFFFE9B8, 1.1f);
+                if (strand == 0) g.line(ax, ay, bx, by, core, 1.1f);
             }
         }
         for (int k = 0; k < 3; k++) { // arcos eléctricos que saltan alrededor
@@ -1172,19 +1177,7 @@ public final class Renderer {
                     for (int i = 0; i < 16 + (int) (30 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + World.Pillar.jag(i, 7) * 24, s.y - 2 - t * (4 + 12 * k), 1.2f, 1.2f, pal[(i + s.hops / 4) % 5]); }
                     for (int i = 0; i < 8; i++) g.rect(s.x - 12 + i * 3, s.y - 2, 3, 2, pal[2 + (i + s.hops / 6) % 3]); }
                 else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de pixel art (dibujo de Eduardo): cuadros celestes, azul lavanda y blancos
-                    final float C = 2; int rows = (int) (H / C), sc = s.hops; // cuadritos finos de 2 px que suben (segundo dibujo de Eduardo)
-                    final int LAV = 0xFF6670E0, CYA = 0xFF29B0FF, WHI = 0xFFFFFFFF; int sx = (int) s.x;
-                    for (int r = 0; r <= rows; r++) { int q = r + sc; float yy = s.y - (r + 1) * C, wig = (float) Math.sin(q * .07f + sx) * 2.2f + (float) Math.sin(q * .19f) * 1.2f;
-                        boolean foot = r < 6, foam = r > rows - 12; float hw = foam ? 8 + 2 * World.Pillar.jag(q, sx + 9) : 5.5f + 1.5f * (float) Math.sin(q * .13f + 1);
-                        for (int c = -12; c <= 12; c++) { float d = Math.abs(c - wig), j = World.Pillar.jag(q * 31 + c, sx); int cc;
-                            if (foot) { if (j > .25f || d > 7) continue; cc = j < .12f ? WHI : CYA; } // gotas sueltas abajo
-                            else if (d > hw + 1.5f) { if (j < .985f) continue; cc = WHI; } // gotitas a los lados
-                            else if (d > hw) { if (j < .55f) continue; cc = j < .8f ? WHI : CYA; }
-                            else { if (j < .1f) continue; // huecos negros entre las vetas
-                                float band = (c - wig) * .9f + q * .32f, m = ((band % 9) + 9) % 9, m2 = ((band * .6f + 3) % 13 + 13) % 13;
-                                cc = foam ? (j < .7f ? WHI : CYA) : m < 1.6f ? CYA : m2 < 1.3f ? WHI : LAV; } // vetas celestes y blancas en diagonal sobre lavanda
-                            g.rect(s.x + c * C - C / 2, yy, C, C, cc); } }
-                    for (int i = 0; i < 14; i++) { float t = ((s.hops * 2 + i * 13) % 30) / 30f, jx = (World.Pillar.jag(i, s.hops / 15) - .5f) * 16; g.rect(s.x + Math.round(jx) * C, s.y - H - C - t * 20, C, C, alpha(i % 3 == 0 ? CYA : WHI, 1 - t)); } } // salpica arriba
+                    for (int i = 0; i < 10; i++) { float t = ((s.hops * 2 + i * 13) % 30) / 30f, jx = (World.Pillar.jag(i, s.hops / 15) - .5f) * 30; g.rect(s.x + jx, s.y - H - 2 - t * 20, 2, 2, alpha(i % 3 == 0 ? 0xFF8FD8FF : 0xFFFFFFFF, 1 - t)); } } // el chorro es luz (shotLight); aquí, gotas que salpican arriba
                 break; }
             case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
                 for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
