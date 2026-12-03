@@ -1172,18 +1172,19 @@ public final class Renderer {
                     for (int i = 0; i < 16 + (int) (30 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + World.Pillar.jag(i, 7) * 24, s.y - 2 - t * (4 + 12 * k), 1.2f, 1.2f, pal[(i + s.hops / 4) % 5]); }
                     for (int i = 0; i < 8; i++) g.rect(s.x - 12 + i * 3, s.y - 2, 3, 2, pal[2 + (i + s.hops / 6) % 3]); }
                 else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de pixel art (dibujo de Eduardo): cuadros celestes, azul lavanda y blancos
-                    final float C = 6; int rows = (int) (H / C), sc = s.hops / 2; // los cuadros suben (la columna "corre")
-                    int[] col = {0xFF29B0FF, 0xFF29B0FF, 0xFF29B0FF, 0xFF6670E0, 0xFFFFFFFF};
-                    for (int r = 0; r <= rows; r++) { int q = r + sc; float yy = s.y - (r + 1) * C; int wig = Math.round((float) Math.sin(q * .55f + s.x) * .9f); boolean base = r == 0, top = r >= rows - 1;
-                        for (int c = -3; c <= 3; c++) { float j = World.Pillar.jag(q * 7 + c, (int) s.x); int ac = Math.abs(c - wig); int cc;
-                            if (base) { if (ac > 2) continue; cc = col[0]; }
-                            else if (ac == 0) cc = j < .75f ? col[0] : j < .9f ? col[3] : col[4];
-                            else if (ac == 1) { if (j < .2f) continue; cc = j < .55f ? col[0] : j < .7f ? col[3] : col[4]; }
-                            else if (ac == 2) { if (j < .65f) continue; cc = j < .85f ? col[4] : col[0]; }
-                            else { if (j < .9f) continue; cc = col[4]; } // gotas sueltas a los lados
-                            if (top && j < .4f) continue;
-                            g.rect(s.x + c * C - C / 2, yy, C - .4f, C - .4f, cc); } }
-                    for (int i = 0; i < 6; i++) { float t = ((s.hops * 2 + i * 13) % 30) / 30f, jx = (World.Pillar.jag(i, s.hops / 15) - .5f) * 5; g.rect(s.x + Math.round(jx) * C - C / 2, s.y - H - C - t * 24, C - .4f, C - .4f, alpha(i % 2 == 0 ? 0xFFFFFFFF : 0xFF29B0FF, 1 - t)); } } // salpica arriba
+                    final float C = 2; int rows = (int) (H / C), sc = s.hops; // cuadritos finos de 2 px que suben (segundo dibujo de Eduardo)
+                    final int LAV = 0xFF6670E0, CYA = 0xFF29B0FF, WHI = 0xFFFFFFFF; int sx = (int) s.x;
+                    for (int r = 0; r <= rows; r++) { int q = r + sc; float yy = s.y - (r + 1) * C, wig = (float) Math.sin(q * .07f + sx) * 2.2f + (float) Math.sin(q * .19f) * 1.2f;
+                        boolean foot = r < 6, foam = r > rows - 12; float hw = foam ? 8 + 2 * World.Pillar.jag(q, sx + 9) : 5.5f + 1.5f * (float) Math.sin(q * .13f + 1);
+                        for (int c = -12; c <= 12; c++) { float d = Math.abs(c - wig), j = World.Pillar.jag(q * 31 + c, sx); int cc;
+                            if (foot) { if (j > .25f || d > 7) continue; cc = j < .12f ? WHI : CYA; } // gotas sueltas abajo
+                            else if (d > hw + 1.5f) { if (j < .985f) continue; cc = WHI; } // gotitas a los lados
+                            else if (d > hw) { if (j < .55f) continue; cc = j < .8f ? WHI : CYA; }
+                            else { if (j < .1f) continue; // huecos negros entre las vetas
+                                float band = (c - wig) * .9f + q * .32f, m = ((band % 9) + 9) % 9, m2 = ((band * .6f + 3) % 13 + 13) % 13;
+                                cc = foam ? (j < .7f ? WHI : CYA) : m < 1.6f ? CYA : m2 < 1.3f ? WHI : LAV; } // vetas celestes y blancas en diagonal sobre lavanda
+                            g.rect(s.x + c * C - C / 2, yy, C, C, cc); } }
+                    for (int i = 0; i < 14; i++) { float t = ((s.hops * 2 + i * 13) % 30) / 30f, jx = (World.Pillar.jag(i, s.hops / 15) - .5f) * 16; g.rect(s.x + Math.round(jx) * C, s.y - H - C - t * 20, C, C, alpha(i % 3 == 0 ? CYA : WHI, 1 - t)); } } // salpica arriba
                 break; }
             case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
                 for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
