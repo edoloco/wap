@@ -1097,12 +1097,12 @@ public final class Renderer {
             case Wpn.GEYSER: { int[] pal = {0xFFFFFFFF, 0xFFBFE4FF, 0xFF7FC4F0, 0xFF3F8FE0, 0xFF2A6CC0}; // hecho de píxeles blancos, celestes y azules
                 if (s.bPhase == 0) { for (int i = 0; i < 9; i++) g.rect(s.x - 4 + (i % 3) * 3, s.y - 4 + (i / 3) * 3, 3, 3, pal[1 + (i + s.age / 3) % 4]); }
                 else if (s.bPhase == 1) { float k = s.hops / (float) Shot.GEY_WAIT; // el suelo burbujea más y más
-                    for (int i = 0; i < 8 + (int) (14 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + (i * 5) % 24, s.y - 2 - t * (4 + 12 * k), 2, 2, pal[(i + s.hops / 4) % 5]); }
+                    for (int i = 0; i < 16 + (int) (30 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + World.Pillar.jag(i, 7) * 24, s.y - 2 - t * (4 + 12 * k), 1.2f, 1.2f, pal[(i + s.hops / 4) % 5]); }
                     for (int i = 0; i < 8; i++) g.rect(s.x - 12 + i * 3, s.y - 2, 3, 2, pal[2 + (i + s.hops / 6) % 3]); }
                 else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de píxeles que sube
-                    for (int i = 0; i < 460; i++) { float t = (s.hops * (.04f + .02f * World.Pillar.jag(i, 3)) + World.Pillar.jag(i, 2)) % 1f, yy = s.y - H * t, w2 = 13 + 4 * (float) Math.sin(t * 6 + s.hops * .3f), xx = s.x + (World.Pillar.jag(i, 1) - .5f) * 2 * w2;
-                        int c = pal[(i + (int) (t * 10)) % 5]; if (t > .85f) c = pal[i % 2]; g.rect(xx - 1.5f, yy - 1.5f, 3.2f, 3.2f, c); }
-                    for (int i = 0; i < 30; i++) { float a2 = i * .7f + s.hops * .2f, rr = 6 + (i % 5) * 4; g.rect(s.x + (float) Math.cos(a2) * rr * 1.6f, s.y - H - 4 + (float) Math.sin(a2) * rr * .5f, 2, 2, pal[i % 3]); } } // espuma arriba
+                    for (int i = 0; i < 900; i++) { float t = (s.hops * (.04f + .02f * World.Pillar.jag(i, 3)) + World.Pillar.jag(i, 2)) % 1f, yy = s.y - H * t, w2 = 13 + 4 * (float) Math.sin(t * 6 + s.hops * .3f), xx = s.x + (World.Pillar.jag(i, 1) - .5f) * 2 * w2;
+                        int c = pal[(i + (int) (t * 10)) % 5]; if (t > .85f) c = pal[i % 2]; float sz = .9f + .8f * World.Pillar.jag(i, 4); g.rect(xx - sz / 2, yy - sz / 2, sz, sz, alpha(c, .65f + .35f * World.Pillar.jag(i, 5))); } // gotitas finas, casi como agua de verdad
+                    for (int i = 0; i < 70; i++) { float a2 = i * .7f + s.hops * .2f, rr = 4 + World.Pillar.jag(i, 6) * 18; g.rect(s.x + (float) Math.cos(a2) * rr * 1.6f, s.y - H - 4 + (float) Math.sin(a2) * rr * .5f, 1.2f, 1.2f, alpha(pal[i % 3], .8f)); } } // espuma arriba
                 break; }
             case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
                 for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
