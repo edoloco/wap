@@ -808,9 +808,6 @@ public final class Renderer {
             case Wpn.FIREBALL: g.glow(s.x, s.y, 14 + s.age / 2 % 2 * 2, 0xEEFF6A10); g.glow(s.x, s.y, 7, 0xFFFFE07A); break;
             case Wpn.PILLAR: tongue(g, s.x, s.y, s.tongueStage(), s.age, (int) s.x, 1); break; // lengua de fuego en 5 etapas, hecha de fuego como el napalm
             case Wpn.JET: break;
-            case Wpn.GEYSER: if (s.bPhase == 2) { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; if (H < 4) break; // como el PROTON RAY, pero vertical y celeste
-                    g.glow(s.x, s.y - H / 2, 22, 0x332FA8FF); proton(g, s.x, s.y, s.x, s.y - H, s.hops, 0xFF5FD0FF, 0xFF2A8CFF, 0xFFE8FAFF);
-                    g.glow(s.x, s.y - 2, 16, 0xAA7FD8FF); g.glow(s.x, s.y - H, 14, 0xCCBFEFFF); } break;
             case Wpn.LAVAF: g.glow(s.x, s.y - 3, 9, 0xBBFF7A1A); break;
             case Wpn.LAVA: g.glow(s.x, s.y - 4, 6, 0x88FF7A1A); break;
             case Wpn.TESLA: if (s.bPhase == 1) { int ph = s.hops % Shot.TESLA_EVERY; float k = ph < 8 ? 1 - ph / 8f : .25f + .1f * (float) Math.sin(s.hops * .6f); g.glow(s.x, s.y - Shot.TESLA_H, 10 + 10 * k, alpha(0xFF9FD0FF, .5f + .5f * k));
@@ -1062,6 +1059,28 @@ public final class Renderer {
         return 0xFF000000 | (int) (255 * (1 - k)) << 16 | (int) (42 + 213 * k) << 8 | 42;
     }
     /** Rayo de protones como el de los cazafantasmas: dos hebras naranja y roja que se retuercen, con arcos eléctricos celestes. */
+    /** GEYSER: dos chorros de agua que se trenzan al subir (como el PROTON RAY), azules y translúcidos, con espuma blanca que sube por los bordes,
+     *  una corona de espuma arriba, gotas que caen y salpicadura en el suelo. */
+    void geyserWater(Gfx g, Shot s, float H) {
+        float x0 = s.x, y0 = s.y; int n = Math.max(8, (int) (H / 4)), tk = s.hops;
+        for (int strand = 0; strand < 2; strand++) {
+            float[] q = new float[(n + 1) * 2];
+            for (int i = 0; i <= n; i++) { float t = i / (float) n, env = 3 + 5 * t; q[2 * i] = x0 + env * (float) Math.sin(t * H / 16f - tk * .45f + strand * Math.PI); q[2 * i + 1] = y0 - H * t; }
+            int[] cs = strand == 0 ? new int[]{0xCC1E64C8, 0xE03C96F0, 0xFF8FD0FF} : new int[]{0xB81A50B0, 0xD82E80E0, 0xFF6FB8F8};
+            for (int i = 0; i < n; i++) { float t = i / (float) n, w0 = 11 + 6 * t; g.line(q[2 * i], q[2 * i + 1], q[2 * i + 2], q[2 * i + 3], cs[0], w0); }
+            for (int i = 0; i < n; i++) { float t = i / (float) n, w0 = 6 + 4 * t; g.line(q[2 * i], q[2 * i + 1], q[2 * i + 2], q[2 * i + 3], cs[1], w0); }
+            for (int i = 0; i < n; i++) g.line(q[2 * i] - 1.5f, q[2 * i + 1], q[2 * i + 2] - 1.5f, q[2 * i + 3], cs[2], 1.6f); // brillo
+        }
+        for (int i = 0; i < 46; i++) { // espuma que sube por los bordes del chorro
+            float t = ((tk * (.022f + .012f * World.Pillar.jag(i, 3)) + World.Pillar.jag(i, 1)) % 1f), side = i % 2 == 0 ? -1 : 1, env = 3 + 5 * t;
+            float cx = x0 + env * (float) Math.sin(t * H / 16f - tk * .45f + (i % 4 < 2 ? 0 : Math.PI)) + side * (6 + 4 * t) * (.6f + .5f * World.Pillar.jag(i, 4)), cy = y0 - H * t;
+            g.circle(cx, cy, 1 + 1.8f * World.Pillar.jag(i, 5), alpha(0xFFFFFFFF, .65f + .35f * World.Pillar.jag(i, 6)), 0, 0); }
+        float top = y0 - H; // corona de espuma
+        for (int i = 0; i < 14; i++) { float a = i * .449f + tk * .05f, rr = 5 + 7 * World.Pillar.jag(i, 7); g.circle(x0 + (float) Math.cos(a) * rr * 1.3f, top + (float) Math.sin(a) * rr * .5f, 3 + 3 * World.Pillar.jag(i, 8 + tk / 6 % 3), i % 4 == 0 ? 0xFFD8F0FF : 0xFFFFFFFF, 0, 0); }
+        for (int i = 0; i < 12; i++) { float t = ((tk + i * 7) % 26) / 26f, dir = World.Pillar.jag(i, 9) - .5f; // gotas que caen desde arriba
+            g.circle(x0 + dir * 60 * t, top - 4 - 18 * t + 30 * t * t, 1.5f, alpha(i % 3 == 0 ? 0xFF6FB8F8 : 0xFFFFFFFF, 1 - t * .6f), 0, 0); }
+        for (int i = 0; i < 8; i++) { float t = ((tk + i * 5) % 16) / 16f, dir = i % 2 == 0 ? -1 : 1; g.circle(x0 + dir * (6 + 14 * t), y0 - 2 - 8 * t + 10 * t * t, 1.6f, alpha(0xFFFFFFFF, 1 - t), 0, 0); } // salpica en el suelo
+    }
     void proton(Gfx g, float x0, float y0, float x1, float y1, int tick) { proton(g, x0, y0, x1, y1, tick, 0xFFFF7A14, 0xFFFF3A1A, 0xFFFFE9B8); }
     /** Rayo trenzado del PROTON RAY; c0, c1 y core: colores de las dos hebras y del centro (el GEYSER lo usa celeste y vertical). */
     void proton(Gfx g, float x0, float y0, float x1, float y1, int tick, int c0, int c1, int core) {
@@ -1177,7 +1196,7 @@ public final class Renderer {
                     for (int i = 0; i < 16 + (int) (30 * k); i++) { float t = ((s.hops * (1 + 2 * k) + i * 7) % 18) / 18f; g.rect(s.x - 12 + World.Pillar.jag(i, 7) * 24, s.y - 2 - t * (4 + 12 * k), 1.2f, 1.2f, pal[(i + s.hops / 4) % 5]); }
                     for (int i = 0; i < 8; i++) g.rect(s.x - 12 + i * 3, s.y - 2, 3, 2, pal[2 + (i + s.hops / 6) % 3]); }
                 else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de pixel art (dibujo de Eduardo): cuadros celestes, azul lavanda y blancos
-                    for (int i = 0; i < 10; i++) { float t = ((s.hops * 2 + i * 13) % 30) / 30f, jx = (World.Pillar.jag(i, s.hops / 15) - .5f) * 30; g.rect(s.x + jx, s.y - H - 2 - t * 20, 2, 2, alpha(i % 3 == 0 ? 0xFF8FD8FF : 0xFFFFFFFF, 1 - t)); } } // el chorro es luz (shotLight); aquí, gotas que salpican arriba
+                    if (H >= 4) geyserWater(g, s, H); } // chorro de agua trenzado (estilo PROTON RAY), azul y con espuma
                 break; }
             case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
                 for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
