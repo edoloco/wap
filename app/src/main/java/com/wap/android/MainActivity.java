@@ -133,7 +133,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             return true;
         }
         if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_ESCAPE || c == KeyEvent.KEYCODE_BUTTON_SELECT) {
-            if (down && e.getRepeatCount() == 0) synchronized (app) { if (app.screen == App.TITLE) finish(); else app.back(); }
+            if (down && e.getRepeatCount() == 0) synchronized (app) { if (app.screen == App.HOME) finish(); else app.back(); }
             return true;
         }
         int m = bit(c);

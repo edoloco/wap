@@ -856,6 +856,37 @@ public class Sim {
     }
 
     static Wpn W(String n){return Wpn.ALL[Wpn.index(n)];}
+    static void petTest(String out)throws Exception{
+        HashMap<String,String> m=new HashMap<>();Store st=new Store(){public String get(String k,String d){return m.getOrDefault(k,d);}public void put(String k,String v){m.put(k,v);}};
+        App q=new App(st,mute);q.seed(2);int W=1560,H=720;BufferedImage b=new BufferedImage(W,H,BufferedImage.TYPE_INT_RGB);J g=new J(b);
+        check(q.screen==App.HOME,"PET: el juego parte en el menú WAP / PET");q.draw(g);ImageIO.write(b,"png",new File(out,"p1_inicio.png"));
+        q.tapNow(W*.6f,H*.5f);check(q.screen==App.PET&&q.pet.view==Pet.INTRO,"tocar PET sin mascota muestra el arranque");
+        for(int i=0;i<120;i++)q.tick();q.draw(g);ImageIO.write(b,"png",new File(out,"p2_bios.png"));
+        for(int i=0;i<140;i++)q.tick();q.draw(g);ImageIO.write(b,"png",new File(out,"p3_gema.png"));
+        q.keys=Input.A;for(int i=0;i<60;i++)q.tick();q.draw(g);ImageIO.write(b,"png",new File(out,"p4_cargando.png"));
+        for(int i=0;i<60;i++)q.tick();q.keys=0;check(q.pet.charge>=100,"mantener A le da energía a la gema");
+        for(int i=0;i<10;i++)q.tick();q.draw(g);ImageIO.write(b,"png",new File(out,"p5_encendido.png"));
+        for(int i=0;i<100;i++)q.tick();check(q.pet.exists&&q.pet.view==Pet.HOME,"al encenderse nace la mascota y queda en su escritorio");
+        q.draw(g);ImageIO.write(b,"png",new File(out,"p6_escritorio.png"));
+        check("1".equals(m.get("pet.existe")),"la mascota queda guardada");
+        q.back();check(q.screen==App.HOME,"ATRÁS vuelve al menú");q.draw(g);q.tapNow(W*.6f,H*.5f);check(q.screen==App.PET&&q.pet.view==Pet.HOME,"la segunda vez no sale la intro");
+        // alimentar
+        int e0=(int)q.pet.energy;q.pet.energy=40;q.pet.feed(Pet.BAT);check(q.pet.energy==75&&q.pet.inv[Pet.BAT]==2,"una batería le sube la energía");
+        q.pet.view=Pet.FEED;q.draw(g);ImageIO.write(b,"png",new File(out,"p7_alimentar.png"));q.pet.view=Pet.HOME;
+        // evolución
+        q.pet.inv[Pet.CHIP]=20;for(int i=0;i<6;i++)q.pet.feed(Pet.CHIP);for(int i=0;i<200;i++)q.tick();check(q.pet.stage==2,"con experiencia evoluciona a la etapa 2 ("+q.pet.stage+")");
+        for(int i=0;i<14;i++)q.pet.feed(Pet.CHIP);for(int i=0;i<200;i++)q.tick();check(q.pet.stage==3&&q.pet.fam==0,"en la etapa 3 elige familia: comió chips, familia núcleo");
+        q.draw(g);ImageIO.write(b,"png",new File(out,"p8_etapa3.png"));
+        // tiempo real
+        q.pet.energy=50;q.pet.clean=50;q.pet.save();q.pet.skew=10*3600000L;q.pet.catchUp();check(q.pet.energy<=0&&Math.abs(q.pet.clean-10)<.1f,"10 horas después bajan la energía y la limpieza ("+q.pet.energy+", "+q.pet.clean+")");
+        q.draw(g);ImageIO.write(b,"png",new File(out,"p9_pantalla_azul.png"));q.pet.clean=0;q.pet.energy=60;q.draw(g);ImageIO.write(b,"png",new File(out,"p10_virus.png"));
+        q.pet.feed(Pet.AV);check(q.pet.clean==100,"el antivirus lo limpia");
+        // premio
+        int tot=0;for(int v:q.pet.inv)tot+=v;String r=q.pet.reward(true);int tot2=0;for(int v:q.pet.inv)tot2+=v;check(r!=null&&tot2==tot+2,"ganar en WAP le da 2 piezas ("+r+")");
+        // dibujos de todas las etapas
+        BufferedImage s2=new BufferedImage(1500,260,BufferedImage.TYPE_INT_RGB);J g2=new J(s2);g2.clear(0xFF0E1A16);float x=60;
+        String[][] all={PetArt.G1,PetArt.G2,PetArt.A3,PetArt.A4,PetArt.A5,PetArt.B3,PetArt.B4,PetArt.B5,PetArt.C3,PetArt.C4,PetArt.C5};for(String[] sp:all){PetArt.draw(g2,sp,x,220,8,0,0);x+=sp[0].length()*8+18;}ImageIO.write(s2,"png",new File(out,"p11_etapas.png"));
+    }
     static void ultimasNueve(String out)throws Exception{
         check(W("LAVA BUCKET").element==Wpn.E_FIRE&&W("FIRE WHIP").element==Wpn.E_FIRE&&W("SNOWBALL").element==Wpn.E_ICE&&W("TESLA COIL").element==Wpn.E_ELEC&&W("CHAIN LIGHTNING").element==Wpn.E_ELEC&&W("BLACK HOLE BOMB").element==Wpn.E_PLASMA&&W("TELEPORT ORB").element==Wpn.E_PLASMA&&W("SAND STORM").element==Wpn.E_EARTH&&W("SPRING MINE").element==Wpn.E_NORMAL,"las 9 armas nuevas tienen su elemento");
         // LAVA BUCKET: corre por el suelo, quema y al enfriarse deja roca negra
@@ -969,5 +1000,5 @@ public class Sim {
         Wpn[] kk=new Wpn[4];java.util.Arrays.fill(kk,Wpn.ALL[0]);World ww=new World(1,1,kk,kk,Level.empty("MADERA"));ww.robots[0].px=100;ww.robots[1].px=1700;ww.t.rect(700,500,1000,560,true,4,Terrain.WOOD,0xFFC8955A);ww.igniteWood(702,530,6);int f0=ww.fires.size();for(int k=0;k<30;k++){ww.spawn(W("FAN"),0,690,530,3,0);ww.step(new int[2]);}
         check(ww.fires.size()>f0+1,"combo: el viento esparce el fuego de la madera ("+f0+"→"+ww.fires.size()+")");
     }
-    public static void main(String[] a)throws Exception{ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
+    public static void main(String[] a)throws Exception{petTest(a.length>0?a[0]:"out");ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }

@@ -4,7 +4,7 @@ import com.wap.net.*;
 import java.util.ArrayList; import java.util.List;
 /** Pantallas y flujo de la aplicación. No conoce Android; recibe entradas y dibuja por Gfx. */
 public final class App {
-    public static final int TITLE = 0, ARMS = 1, PLAY = 2, PAUSE = 3, OVER = 4, PAINT = 5, LOBBY = 6, EDIT = 7, LEVEL_LIST = 8, RIVALS = 9, LEVEL_SEL = 10, PAD_EDIT = 11, DEV = 12, CUSTOM = 13, BASES = 14, BASE_EDIT = 15;
+    public static final int TITLE = 0, ARMS = 1, PLAY = 2, PAUSE = 3, OVER = 4, PAINT = 5, LOBBY = 6, EDIT = 7, LEVEL_LIST = 8, RIVALS = 9, LEVEL_SEL = 10, PAD_EDIT = 11, DEV = 12, CUSTOM = 13, BASES = 14, BASE_EDIT = 15, HOME = 16, PET = 17;
     /** Servicios del teléfono para jugar en red. */
     public interface Device { String name(); void listen(boolean on);
         /** Pide un texto con el teclado del teléfono; done recibe el texto o null si se cancela. */
@@ -25,7 +25,7 @@ public final class App {
     static final String[] DEF = {"GRENADE", "BAZOOKA", "PLASMA CANNON", "PLASMA GUN"};
     static final int SLOTS = Robot.SLOTS;
     static String key(int i) { return "arma" + (i == 3 ? 4 : i); } // conserva lo elegido en versiones anteriores
-    public int screen = TITLE, keys, last, focus; public boolean padSeen, startKey; public Updater up; public Device dev;
+    public int screen = HOME, keys, last, focus; public boolean padSeen, startKey; public Updater up; public Device dev;
     /** Vida máxima de los personajes (PERSONALIZAR), para probar el equilibrio. */
     int hpMax = 100; static final int HP_MIN = 25, HP_TOP = 1000, HP_STEP = 25;
     /** Modo desarrollador: se activa tocando 10 veces FAN en el menú de armas. Solo fuera de línea. */
@@ -81,6 +81,7 @@ public final class App {
 
     public App(Store st, Audio au) {
         this.st = st; this.au = au;
+        pet = new Pet(this);
         for (int i = 0; i < SLOTS; i++) { slots[i] = Wpn.index(st.get(key(i), DEF[i])); }
         try { myColor = 0xFF000000 | Integer.parseInt(st.get("traje", "5E5650"), 16); } catch (Exception e) { }
         try { hpMax = Math.max(HP_MIN, Math.min(HP_TOP, Integer.parseInt(st.get("vidamax", "100")))); } catch (Exception e) { }
@@ -483,6 +484,8 @@ public final class App {
     /** Al cerrar la app. */
     public void quit() { if (online) endOnline(null); closeLobby(); }
     public void back() {
+        if (screen == PET) { if (pet.view == Pet.FEED) { pet.view = Pet.HOME; focus = 0; } else go(HOME); return; }
+        if (screen == TITLE) { go(HOME); return; }
         if (screen == LOBBY) { closeLobby(); go(TITLE); return; }
         if (screen == OVER && online) { endOnline(null); return; }
         if (screen == PAINT) { save(); go(CUSTOM); return; }
@@ -501,14 +504,16 @@ public final class App {
     }
     public void pauseNow() { if (screen == PLAY) screen = PAUSE; }
     void save() { st.put("traje", String.format("%06X", myColor & 0xFFFFFF)); st.put("nombre", myName); st.put("nivel", levelName); for (int i = 0; i < SLOTS; i++) st.put(key(i), Wpn.ALL[slots[i]].name); st.put("level", "" + level); st.put("vidas", "" + lives); st.put("vidamax", "" + hpMax); st.put("mando", pad.save()); st.put("dev", (devMode ? "1" : "0") + (devGod ? "1" : "0") + (devStill ? "1" : "0") + (devAmmo ? "1" : "0") + (devDmg ? "1" : "0")); st.put("devvel", "" + devSpeed); st.put("devarmas", "" + devShot); st.put("devpremios", devPrizes + "," + devKinds); }
-    public void go(int s) { screen = s; focus = 0; pad.clear(); }
+    public void go(int s) { screen = s; focus = 0; pad.clear(); if (s == PET) pet.enter(); }
+    /** La mascota (PET). */
+    public Pet pet; String petMsg;
     /** Toques del mando en pantalla, convertidos a la capa de interfaz. */
     public void pointer(int id, float x, float y, boolean down) { if (screen == BASE_EDIT) baseEd.pointer(id, x, y, down); else if (screen == EDIT) editor.pointer(id, x, y, down); else if (screen == PAD_EDIT) pad.editPointer(id, x / uiScale, y / uiScale, down); else pad.pointer(id, x / uiScale, y / uiScale, down); }
     public boolean tap(float x, float y) {
         if (gridScreen()) { swOn = true; swX0 = swX = x; swTapX = x / uiScale; swTapY = y / uiScale; return true; }
         return tapNow(x, y);
     }
-    boolean tapNow(float x, float y) {
+    public boolean tapNow(float x, float y) {
         x /= uiScale; y /= uiScale;
         for (int i = btns.size() - 1; i >= 0; i--) { float[] b = btns.get(i); if (x >= b[0] && y >= b[1] && x <= b[2] && y <= b[3]) { au.play(Audio.MENU); acts.get(i).run(); return true; } }
         return false;
@@ -537,9 +542,10 @@ public final class App {
                     sounds();
                     ren.consume(w, false); }
                 for (int i = dmgNums.size() - 1; i >= 0; i--) if (++dmgNums.get(i)[3] > 50) dmgNums.remove(i);
-                if (w.finished && ++overT > 110) go(OVER);
+                if (w.finished && ++overT > 110) { if (testing == null && !testingBase) petMsg = pet.reward(w.winnerTeam == w.robots[me].team); go(OVER); } // la mascota gana piezas peleando
             }
-        } else if (screen == ARMS) navArms(press);
+        } else if (screen == PET) pet.tick(keys, press);
+        else if (screen == ARMS) navArms(press);
         else if (screen == DEV) { if ((press & Input.B) != 0) back(); }
         else if (screen == PAINT) navPaint(press, keys);
         else if (screen == EDIT) editor.tick(keys, press);
@@ -656,8 +662,9 @@ public final class App {
     }
     /** Arrastre sobre las barras de color. */
     /** Dedo que toca, se mueve o se levanta (el editor dibuja con esto). */
-    public void down(float x, float y) { }
+    public void down(float x, float y) { if (screen == PET) pet.down(x / uiScale, y / uiScale); }
     public void up() {
+        if (screen == PET) pet.up();
         if (!swOn) return; swOn = false;
         float dx = (swX - swX0) / uiScale;
         if (gridScreen() && Math.abs(dx) > 30) gridGo(dx < 0 ? 1 : -1); // deslizar: página siguiente o anterior
@@ -794,6 +801,8 @@ public final class App {
         g.beginPixels((g.w() + s - 1) / s, (g.h() + s - 1) / s); // toda la interfaz va en pixel art
         W = (g.w() + s - 1) / s; H = (g.h() + s - 1) / s; u = H / 360f; pad.layout(W, H); btns.clear(); acts.clear(); heroV = null;
         switch (screen) {
+            case HOME: home(g); break;
+            case PET: pet.draw(g); break;
             case TITLE: title(g); break;
             case CUSTOM: custom(g); break;
             case BASES: basesScreen(g); focusBox(g); break;
@@ -830,6 +839,7 @@ public final class App {
                     String big = win ? w.run != null && !online ? "¡BASE SUPERADA!" : "¡GANASTE!" : "PERDISTE";
                     txtS(g, big, W / 2, H * .28f, fit(big, 48 * u, W - 16), win ? GOLD : RED, 0);
                     txt(g, "BAJAS " + w.robots[me].kills + "   MUERTES " + w.robots[me].deaths, W / 2, H * .37f, 14 * u, CREAM, 0);
+                    if (petMsg != null && !online) txt(g, petMsg, W / 2, H * .37f + 14 * u, 10 * u, MINT, 0);
                     if (online && received != null && !receivedSaved) { // nivel del otro teléfono: ¿conservarlo?
                         txt(g, "¿QUIERES CONSERVAR EL NIVEL \"" + received.name + "\"?", W / 2, H * .44f, 12 * u, GOLD, 0);
                         menu(g, W / 2 - 110 * u, H * .48f, 220 * u, new String[]{"SÍ, GUARDARLO", "NO, VOLVER AL MENÚ"}, new Runnable[]{this::keepReceived, () -> endOnline(null)});
@@ -916,6 +926,21 @@ public final class App {
             btn(x, y, w, h, a[i]); y += h + gap;
         }
     }
+    /** Menú de inicio: WAP (el juego de siempre) o PET (la mascota). */
+    void home(Gfx g) {
+        sky(g); floor(g, 0, H * .92f, W);
+        txtS(g, "WAP", W / 2, H * .2f, 48 * u, GOLD, 0);
+        txt(g, "WAR ANDROID PET", W / 2, H * .2f + 12 * u, 12 * u, CREAM, 0);
+        float bw = Math.min(200 * u, W * .36f), bh = Math.min(120 * u, H * .42f), gap = 16 * u, y = H * .34f, x0 = W / 2 - bw - gap / 2;
+        fat(g, x0, y, bw, bh, "", 0, RED, () -> go(TITLE));
+        fat(g, x0 + bw + gap, y, bw, bh, "", 1, 0xFF2BAA4A, () -> go(PET));
+        RobotArt.runPose(hero, (int) (frames / 8)); hero(g, hero, x0 + bw / 2, y + bh - 20 * u);
+        txtS(g, "WAP", x0 + bw / 2, y + bh - 6 * u, 16 * u, focus == 0 && padSeen ? DEEP : CREAM, 0);
+        String[] spr = PetArt.of(pet.exists ? pet.stage : 1, pet.fam); float c = Math.max(2, (float) Math.floor(Math.min(bw * .5f, bh * .5f) / Math.max(spr.length, spr[0].length())));
+        PetArt.draw(g, spr, x0 + bw * 1.5f + gap, y + bh - 22 * u - (float) Math.abs(Math.sin(frames * .06f)) * 4, c, 0, pet.exists ? 0 : 0x99000000);
+        txtS(g, pet.exists ? "PET · " + pet.name : "PET", x0 + bw * 1.5f + gap, y + bh - 6 * u, 16 * u, focus == 1 && padSeen ? DEEP : CREAM, 0);
+        fat(g, W / 2 - 60 * u, H - 30 * u, 120 * u, 22 * u, "SALIR", 2, 0xFF4A5590, () -> { save(); if (dev != null) dev.exit(); });
+    }
     void title(Gfx g) {
         sky(g); floor(g, 0, H * .92f, W * .46f);
         RobotArt.runPose(hero, (int) (frames / 8)); // portada: corriendo
@@ -926,7 +951,7 @@ public final class App {
         List<Runnable> a = new ArrayList<>(java.util.Arrays.asList(() -> { playBase = null; testingBase = false; start(); }, () -> { netBase = null; openLobby(); }, () -> { baseMenu = null; go(BASES); }, () -> { levelPage = 0; go(LEVEL_LIST); }, () -> { armsFor = -1; go(ARMS); }, () -> go(CUSTOM)));
         if (devMode) { l.add("DESARROLLADOR"); a.add(() -> go(DEV)); }
         if (up != null) { l.add(up.label()); a.add(() -> up.act()); txt(g, up.version(), W - 4, H - 3, 8, MUTE, 1); }
-        l.add("SALIR DEL JUEGO"); a.add(() -> { save(); if (dev != null) dev.exit(); });
+        l.add("VOLVER"); a.add(() -> go(HOME));
         // botones gorditos: JUGAR ocupa toda la fila; el resto va de a dos, con el texto en dos líneas si no cabe
         int rest = l.size() - 1, rows = 1 + (rest + 1) / 2; float top = H * .19f, gap = 4, rh = Math.min(32, (H - 5 - top - gap * (rows - 1)) / rows), cw = (wd - gap) / 2;
         fat(g, x, top, wd, rh, l.get(0), 0, RED, a.get(0));
