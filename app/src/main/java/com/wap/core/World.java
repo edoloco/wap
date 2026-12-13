@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 48;
+    public static final int RULES = 49;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -447,12 +447,12 @@ public final class World {
     }
     /** Proton Ray: rayo continuo hacia adelante; si alcanza al rival lo atrapa con el lazo. */
     public static final int PROTON_RANGE = 230;
-    public void proton(Robot r, float x, float y) {
-        float cx = x, cy = y;
+    public void proton(Robot r, float x, float y, float dx, float dy) {
+        float cx = x, cy = y, n = Math.max(.01f, (float) StrictMath.hypot(dx, dy)); dx = dx / n * 3; dy = dy / n * 3;
         for (int i = 0; i < PROTON_RANGE / 3; i++) {
-            float nx = cx + r.facing * 3;
-            if (t.solid((int) nx, (int) cy)) break;
-            cx = nx; boolean hit = false;
+            float nx = cx + dx, ny = cy + dy;
+            if (t.solid((int) nx, (int) ny)) break;
+            cx = nx; cy = ny; boolean hit = false;
             for (Robot o : robots) if (o != r && o.alive() && o.team != r.team && o.hits(cx, cy)) { o.lasso(this, r.id); hit = true; }
             if (!hit && run != null && run.lassoFoe(this, cx, cy, r.id)) hit = true; // también atrapa enemigos de la base
             if (hit) break;

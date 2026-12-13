@@ -16,7 +16,7 @@ public final class Robot {
     public static final int LASSO_T = 300, LASSO_JUMPS = 3; int lassoJumps, holdX, holdY; public static final float LASSO_RANGE = 320, LASSO_DMG = 1.5f;
     public static final float RUN_FAST = 1.55f, AIR_JUMP = 8.4f, STOMP_DMG = 6, THROW_VX = 8.5f, THROW_VY = 6.5f;
     public static final int STUN = 18, STOMP_COOLDOWN = 60;
-    public static final float AIM_SPEED = 2.5f, AIM_MIN = -40, AIM_MAX = 90, GRAB_RANGE = 60;
+    public static final float AIM_SPEED = 5f, AIM_MIN = -90, AIM_MAX = 90, GRAB_RANGE = 60;
     public static final float RUN = 2.5f, GRAV = .28f, JUMP = 9.2f, WALL_JUMP = 8.6f, WALL_PUSH = 4.2f, WALL_SLIDE = 1.4f, SLIDE = 4.6f;
     static final float MAX_HP = 100, BONE_HP = 25;
 
@@ -73,7 +73,7 @@ public final class Robot {
     /** FREEZEE FLOW: frío acumulado; al llegar a FREEZE queda en un cubo de hielo (frozenT) que se rompe con 7 disparos. */
     public float chill; public int frozenT, frozenBy, iceHits, icePrev, iceImm;
     public static final float FREEZE = 150; public static final int FROZEN_MAX = 600, BOLT_STUN = 40;
-    public static final int PEND_TIME = 420; public int knockT, knockCd, beamT, trapAim = 1, lassoFree, killedBy = -1, lassoT, lassoBy, flinchT, stunT, stompCd, thrownT, rollT; public float aim = 60; public boolean aiming; int thrownBy, airJumps; Robot[] all; Robot hitBody, stompOn; boolean ghost, stompHit;
+    public static final int PEND_TIME = 420; public int knockT, knockCd, beamT, trapAim = 1, lassoFree, killedBy = -1, lassoT, lassoBy, flinchT, stunT, stompCd, thrownT, rollT; public float aim = 0; public boolean aiming; int xTap; public int lastSlot = 3; /** Doble toque de X: la mira vuelve al frente. */ public static final int DOUBLE_TAP = 16; int thrownBy, airJumps; Robot[] all; Robot hitBody, stompOn; boolean ghost, stompHit;
     /** Equipo: los del mismo equipo no se hacen daño. En todos contra todos cada uno tiene el suyo. */
     public int team;
     public int wallDir, windT; int windSlot, lastWall, wallT, wallLock;
@@ -142,7 +142,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 60;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 0; xTap = 0; lastSlot = 3;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -196,7 +196,7 @@ public final class Robot {
         Wpn w = loadout[slot];
         if (w.tele && tpShot != null && !tpShot.dead && tpArmed) { tpShot.teleport(g); tpShot = null; fireT = 22; fireSlot = slot; return true; } // TELEPORT ORB: volver a disparar te lleva al orbe
         if (reload[slot] > 0 || delay[slot] > 0) return false;
-        float deg = -w.angle, base = (float) StrictMath.toRadians(deg); // rectas, salvo las que rebotan en diagonal
+        float deg = -aim - w.angle, base = (float) StrictMath.toRadians(deg); // apuntado libre: todo sale hacia la mira (el "ángulo" del taller se suma)
         boolean planted = grounded && Math.abs(vx) < .4f && slideT == 0;
         float my = py - (h != STAND_H ? 13 : planted ? 30 : 33), mx = px + facing * 10; // sale de la mano extendida
         for (int d = 12; d <= 22 && !g.t.solid((int) (px + facing * d), (int) my); d += 2) mx = px + facing * d;
@@ -204,15 +204,15 @@ public final class Robot {
             float a = base + (float) StrictMath.toRadians(g.rng.r(-w.spread, w.spread));
             float v = w.speed * (w.parts > 1 && w.stagger == 0 ? g.rng.r(.82f, 1.1f) : 1);
             float dx = (float) StrictMath.cos(a) * facing, dy = (float) StrictMath.sin(a);
-            if (w.lasso) g.proton(this, mx, my);
-            else if (w.drone) { if (droneShot == null || droneShot.dead) { Shot sh = g.spawn(w, id, mx, my, facing * w.speed, 0); if (sh != null) { droneShot = sh; sh.ang = facing > 0 ? 0 : 3.14159265f; } } }
+            if (w.lasso) g.proton(this, mx, my, dx, dy);
+            else if (w.drone) { if (droneShot == null || droneShot.dead) { Shot sh = g.spawn(w, id, mx, my, dx * w.speed, dy * w.speed); if (sh != null) { droneShot = sh; sh.ang = (float) StrictMath.atan2(dy, dx); } } }
             else if (w.trap) { float[] tv = TRAP_V[trapAim]; g.spawn(w, id, mx, my, facing * tv[0] + vx * .3f, tv[1]); }
             else if (w.beam) g.beam(w, id, mx, my, dx, dy);
             else if (w.bolt) g.bolt(w, id, mx, my, dx, dy);
             else if (w.strike) { if (i == 0) g.thunderbolt(w, id, px, py, facing); }
             else if (w.arc) { if (i == 0) g.electricArc(w, id, mx, my, dx, dy, facing); }
             else if (w.chain) { if (i == 0) g.chainLightning(w, id, mx, my, dx, dy, facing); }
-            else if (w.whip) { if (i == 0) g.whip(this, w, mx, my); }
+            else if (w.whip) { if (i == 0) { if (whipT == 0) whipA = Math.max(-60, Math.min(60, -aim)); g.whip(this, w, mx, my); } }
             else if (w.tele) { Shot sh = g.spawn(w, id, mx, my, dx * v, dy * v); if (sh != null) { tpShot = sh; tpArmed = false; } }
             else if (w.dash) { if (i == 0) { float n = Math.max(.01f, (float) StrictMath.hypot(dx, dy)); dashVx = dx / n * DASH_V; dashVy = dy / n * DASH_V; dashT = DASH_T; dashHit = 0; rope = 0; g.fx(Fx.GUST, px, py - h / 2f, facing, id); } } // GUST DASH: te impulsa
             else if (w.bender) { if (i == 0) g.bend(w, id, px, py, facing); }
@@ -252,8 +252,9 @@ public final class Robot {
         if (btn == Input.A) { heldSlot = -1; heldBtn = btn; } // saltar o usar el gancho no corta el disparo mantenido
         if (btn == Input.A) {
             int ts = readyTrap();
-            if (ts >= 0) { trapAim = up ? 2 : down ? 0 : 1; use(g, ts); } // trampa lista: la cruceta elige dónde cae
-            else use(g, up ? 2 : down ? 0 : side ? 1 : 3);
+            boolean x = (in & Input.X) != 0; // con X apretado la cruceta mueve la mira: A dispara la última arma usada
+            if (ts >= 0) { trapAim = x ? 1 : up ? 2 : down ? 0 : 1; use(g, ts); } // trampa lista: la cruceta elige dónde cae
+            else { if (!x) lastSlot = up ? 2 : down ? 0 : side ? 1 : 3; use(g, lastSlot); }
         }
         else if (up) throwHook(g, in);
         else if (down) { if (grounded && slideT == 0) { slideT = 26; h = SLIDE_H; g.fx(Fx.SLIDE, px, py, facing, 0); } }
@@ -284,7 +285,7 @@ public final class Robot {
         if (g.run != null) return; // en las bases no hay gancho: el plataformeo es a puro salto
         int side = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0);
         if (side != 0) facing = side;
-        float a = (float) StrictMath.toRadians(aim);
+        float a = (float) StrictMath.toRadians(aim == 0 ? 60 : aim); // mira justo al frente (recién nacido o doble toque de X): el gancho sale en su diagonal de siempre
         rope = 1; rx = px + facing * 6; ry = py - 40;
         rvx = facing * (float) StrictMath.cos(a) * HOOK_SHOT; rvy = -(float) StrictMath.sin(a) * HOOK_SHOT; g.fx(Fx.HOOK, rx, ry, 0, id);
     }
@@ -366,6 +367,8 @@ public final class Robot {
         }
         if (rollT > 0) rollT--; if (beamT > 0) beamT--; if (lassoFree > 0) lassoFree--;
         aiming = (in & Input.X) != 0;
+        if (aiming && (prev & Input.X) == 0) { if (xTap > 0) { aim = 0; xTap = 0; } else xTap = DOUBLE_TAP; } // doble toque: al frente
+        else if (xTap > 0) xTap--;
         if (aiming && (in & Input.UP) != 0) aim = Math.min(AIM_MAX, aim + AIM_SPEED);
         if (aiming && (in & Input.DOWN) != 0) aim = Math.max(AIM_MIN, aim - AIM_SPEED);
         if (invuln > 0) invuln--; if (hurtT > 0) hurtT--; if (fireT > 0) fireT--;
@@ -380,7 +383,7 @@ public final class Robot {
             pressed &= ~Input.B; g.fx(Fx.JUMP, px + lastWall * 7, py - 20, 0, 0);
         }
         for (int b = Input.A; b <= Input.B; b <<= 1) if ((pressed & b) != 0) {
-            boolean directional = (in & (Input.UP | Input.DOWN)) != 0 || fresh;
+            boolean directional = (in & (Input.UP | Input.DOWN | Input.X)) != 0 || fresh; // con X apretado dispara al tiro
             boolean running = dir != 0 && !fresh;
             if (directional || running) action(g, b, in, fresh);
             else { pending = b; pendT = BUFFER; }

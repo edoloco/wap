@@ -377,10 +377,10 @@ public class Sim {
         int lv=b.lives;for(int i=0;i<60&&b.lives==lv;i++){b.invuln=0;b.damage(w,60,0,0,0,b.px,b.py-30);}for(int i=0;i<200;i++)w.step(new int[2]);check(b.hp==250,"reaparece con la vida máxima elegida");
         w=flat();w.setMaxHp(10);check(w.robots[0].hp==25,"la vida máxima no baja de 25");
         w=flat();a=w.robots[0];int l0=a.lives;Bonus bx=new Bonus();bx.kind=1;bx.x=a.px;bx.y=a.py-10;w.bonus.add(bx);run(w,0,2);check(a.lives==l0+1&&w.bonus.isEmpty(),"la caja que cae al azar da una vida extra");
-        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+560;a.aim=0;a.facing=1;run(w,0,1);{int[] in={Input.UP|Input.B,0};w.step(in);}
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+560;a.aim=1;a.facing=1;run(w,0,1);{int[] in={Input.UP|Input.B,0};w.step(in);}
         boolean hooked=false;int ax0=a.px,bx0=b.px;for(int i=0;i<60;i++){w.step(new int[]{Input.B,0});hooked|=a.rope==3;}
         check(hooked,"el gancho alcanza a un personaje a 560 de distancia y lo engancha");check(a.px>ax0+150,"con B mantenido te lleva hacia él ("+ax0+"→"+a.px+")");check(b.px<bx0,"y a él lo tira un poco hacia ti ("+bx0+"→"+b.px+")");
-        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;a.aim=0;a.facing=1;run(w,0,1);w.step(new int[]{Input.UP|Input.B,0});for(int i=0;i<25&&a.rope!=3;i++)w.step(new int[]{Input.B,0});boolean h2=a.rope==3;w.step(new int[]{0,0});check(h2&&a.rope==0,"soltar B suelta al personaje enganchado");
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;a.aim=1;a.facing=1;run(w,0,1);w.step(new int[]{Input.UP|Input.B,0});for(int i=0;i<25&&a.rope!=3;i++)w.step(new int[]{Input.B,0});boolean h2=a.rope==3;w.step(new int[]{0,0});check(h2&&a.rope==0,"soltar B suelta al personaje enganchado");
         check(Robot.HOOK_RANGE>=600,"el gancho es más largo (alcance "+Robot.HOOK_RANGE+")");
     }
     static void mandoSalto(){
@@ -887,6 +887,18 @@ public class Sim {
         BufferedImage s2=new BufferedImage(1500,260,BufferedImage.TYPE_INT_RGB);J g2=new J(s2);g2.clear(0xFF0E1A16);float x=60;
         String[][] all={PetArt.G1,PetArt.G2,PetArt.A3,PetArt.A4,PetArt.A5,PetArt.B3,PetArt.B4,PetArt.B5,PetArt.C3,PetArt.C4,PetArt.C5};for(String[] sp:all){PetArt.draw(g2,sp,x,220,8,0,0);x+=sp[0].length()*8+18;}ImageIO.write(s2,"png",new File(out,"p11_etapas.png"));
     }
+    static void miraLibre(String out)throws Exception{
+        World w=flat();Robot a=w.robots[0];a.facing=1;run(w,0,40);for(int k=0;k<4;k++)a.loadout[k]=W("BOUNCY LASER");a.ammo[3]=3;
+        check(a.aim==0,"MIRA: parte apuntando al frente");
+        for(int i=0;i<9;i++)w.step(new int[]{Input.X|Input.UP,0});check(Math.abs(a.aim-45)<.1f,"X + arriba sube la mira rápido (45° en 9 cuadros: "+a.aim+")");
+        int n=w.shots.size();w.step(new int[]{Input.X|Input.UP|Input.A,0});for(int i=0;i<6;i++)w.step(new int[]{Input.X,0});Shot s=w.shots.get(w.shots.size()-1);
+        check(w.shots.size()>n&&s.vy<-2&&s.vx>2&&Math.abs(-s.vy-s.vx)<1.5f,"BOUNCY LASER sale hacia la mira, no en su diagonal fija ("+s.vx+", "+s.vy+")");
+        check(a.aim>40&&a.aim<55,"con X apretado, A no cambia el arma por la cruceta y dispara igual");
+        shotPng(w,a.px+60,a.py-60,out,"90_mira_libre.png");
+        w.step(new int[]{0,0});w.step(new int[]{Input.X,0});w.step(new int[]{0,0});w.step(new int[]{0,0});w.step(new int[]{Input.X,0});check(a.aim==0,"doble toque de X: la mira vuelve al frente");
+        w.step(new int[]{0,0});for(int i=0;i<30;i++)w.step(new int[]{0,0});w.step(new int[]{Input.X,0});w.step(new int[]{Input.X|Input.DOWN,0});w.step(new int[]{0,0});for(int i=0;i<30;i++)w.step(new int[]{0,0});w.step(new int[]{Input.X,0});check(a.aim<0,"dos toques separados no la reinician ("+a.aim+")");
+        a.aim=0;a.reload[3]=0;a.delay[3]=0;a.ammo[3]=3;n=w.shots.size();w.step(new int[]{Input.A,0});for(int i=0;i<16;i++)w.step(new int[]{0,0});s=w.shots.get(w.shots.size()-1);check(w.shots.size()>n&&Math.abs(s.vy)<.5f&&s.vx>0,"al frente sale recto ("+(w.shots.size()-n)+" "+s.vx+","+s.vy+" r"+a.reload[3]+" ammo"+a.ammo[3]+" slot"+a.lastSlot+")");
+    }
     static void ultimasNueve(String out)throws Exception{
         check(W("LAVA BUCKET").element==Wpn.E_FIRE&&W("FIRE WHIP").element==Wpn.E_FIRE&&W("SNOWBALL").element==Wpn.E_ICE&&W("TESLA COIL").element==Wpn.E_ELEC&&W("CHAIN LIGHTNING").element==Wpn.E_ELEC&&W("BLACK HOLE BOMB").element==Wpn.E_PLASMA&&W("TELEPORT ORB").element==Wpn.E_PLASMA&&W("SAND STORM").element==Wpn.E_EARTH&&W("SPRING MINE").element==Wpn.E_NORMAL,"las 9 armas nuevas tienen su elemento");
         // LAVA BUCKET: corre por el suelo, quema y al enfriarse deja roca negra
@@ -1000,5 +1012,5 @@ public class Sim {
         Wpn[] kk=new Wpn[4];java.util.Arrays.fill(kk,Wpn.ALL[0]);World ww=new World(1,1,kk,kk,Level.empty("MADERA"));ww.robots[0].px=100;ww.robots[1].px=1700;ww.t.rect(700,500,1000,560,true,4,Terrain.WOOD,0xFFC8955A);ww.igniteWood(702,530,6);int f0=ww.fires.size();for(int k=0;k<30;k++){ww.spawn(W("FAN"),0,690,530,3,0);ww.step(new int[2]);}
         check(ww.fires.size()>f0+1,"combo: el viento esparce el fuego de la madera ("+f0+"→"+ww.fires.size()+")");
     }
-    public static void main(String[] a)throws Exception{petTest(a.length>0?a[0]:"out");ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
+    public static void main(String[] a)throws Exception{petTest(a.length>0?a[0]:"out");miraLibre(a.length>0?a[0]:"out");ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }

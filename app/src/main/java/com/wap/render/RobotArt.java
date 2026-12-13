@@ -266,7 +266,11 @@ public final class RobotArt {
                 if (full && sz == 2) { g.rect(x - 1, y, 1, 1, spark); g.rect(x + 2, y + 1, 1, 1, spark); }
             }
         }
-        if (r.aiming && r.rope == 0) { // mira del gancho
+        if (!r.aiming && r.rope == 0 && Math.abs(r.aim) > 3) { // mira libre fuera del frente: dos puntitos indican hacia dónde salen los disparos
+            float a = (float) Math.toRadians(r.aim), cx = r.px + r.facing * 6, cy = r.py - 33;
+            for (int i = 3; i <= 4; i++) g.rect(Math.round(cx + (float) Math.cos(a) * r.facing * i * 8), Math.round(cy - (float) Math.sin(a) * i * 8), 2, 2, color);
+        }
+        if (r.aiming && r.rope == 0) { // mira: hacia ahí salen las armas (y el gancho)
             float a = (float) Math.toRadians(r.aim), cx = r.px + r.facing * 6, cy = r.py - 40;
             for (int i = 1; i <= 4; i++) g.rect(Math.round(cx + (float) Math.cos(a) * r.facing * i * 8), Math.round(cy - (float) Math.sin(a) * i * 8), 1, 1, INK);
             int x = Math.round(cx + (float) Math.cos(a) * r.facing * 44), y = Math.round(cy - (float) Math.sin(a) * 44);

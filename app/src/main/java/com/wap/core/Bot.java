@@ -130,7 +130,7 @@ public final class Bot {
         if (hookT < 0 && (chase && up || stuckT > 30) && r.f() < .35f && pickHook(g, m, stuckT > 30 ? cost + 5 : cost)) {
             aimT = 40; return Input.X;
         }
-        if (see && (dx > 0) == (m.facing > 0) && r.f() < .10f * skill && ady < 44 && ad < 520) {
+        if (see && (dx > 0) == (m.facing > 0) && r.f() < .10f * skill && (ady < 44 || ady < ad * 1.5f) && ad < 520) {
             int q = r.i(5), side = to > 0 ? Input.RIGHT : Input.LEFT;
             if (q == 0 && ready(m, 1)) { comboT = 2; combo = side | Input.A; return 0; }
             if (q == 2 && ready(m, 0)) { comboT = 2; combo = Input.DOWN | Input.A; return 0; }
@@ -139,6 +139,10 @@ public final class Bot {
         }
         if (stuckT > 28 && stuckT % 40 == 29) fireHold = 24; // si algo le corta el paso, lo destruye
         if (see && ad < 100 && ady < 20 && m.grounded && r.f() < .01f) { comboT = 2; combo = Input.DOWN | Input.B; }
+        if (see && m.rope == 0) { // apuntado libre: mueve la mira hacia el enemigo
+            float goal = (float) Math.toDegrees(StrictMath.atan2(-dy, Math.max(1, ad))), d = Math.max(Robot.AIM_MIN, Math.min(Robot.AIM_MAX, goal)) - m.aim;
+            if (Math.abs(d) > 8) out |= Input.X | (d > 0 ? Input.UP : Input.DOWN);
+        }
         if (fireHold > 0) { fireHold--; out |= Input.A; }
         return out;
     }

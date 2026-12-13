@@ -106,7 +106,7 @@ public final class Wpn {
             new Wpn("FLAMER", "Lanzallamas de largo alcance").mag(70, 1, 200).shot(2, 9, 8.5f).phys(-.02f, 0, .97f).hit(1.2f, 3, .06f).fuse(44).look(FLAME),
             new Wpn("ROBOT TRAP", "Cárgala; lista, A con arriba, adelante o abajo elige dónde cae").mag(1, 30, 420).shot(1, 2, 5.5f).phys(.2f, 0, 1).fuse(0).look(TRAP).lob(22),
             new Wpn("LASER", "Rayo continuo").mag(40, 1, 220).hit(1.6f, 2, .05f).look(ORB),
-            new Wpn("BOUNCY LASER", "Barra de láser que rebota en diagonal; hasta 3 antes de recargar").mag(3, 14, 160).shot(1, 0, 8.5f).phys(0, 1, 1).boom(14, 14, 12, 1.6f).fuse(600).look(BLASER),
+            new Wpn("BOUNCY LASER", "Barra de láser que rebota hacia donde apuntes; hasta 3 antes de recargar").mag(3, 14, 160).shot(1, 0, 8.5f).phys(0, 1, 1).boom(14, 14, 12, 1.6f).fuse(600).look(BLASER),
             new Wpn("ZIMM", "Rebota en todo y no pierde fuerza").mag(1, 20, 120).shot(1, 0, 9).phys(0, 1, 1).hit(30, 0, 2.4f).fuse(320).look(ORB),
             new Wpn("SPIKEBALLS", "Púas que rebotan").mag(3, 40, 180).shot(6, 18, 6).phys(.16f, .65f, 1).hit(7, 0, .8f).fuse(230).look(SPIKE).lob(14),
             new Wpn("HELLRAIDER", "Chispas enloquecidas").mag(50, 2, 240).shot(1, 25, 7).phys(.05f, .8f, 1).hit(2.4f, 2, .3f).fuse(90).look(SPARK),
@@ -180,7 +180,7 @@ public final class Wpn {
             if (w.name.equals("PLASMA CANNON")) { w.charge = 75; w.tint = 0xFF5FD0FF; w.size = 1.4f; w.trail = true; } // celeste, más grande y con estela
             if (w.name.equals("CANNON PUNCH")) { w.punch = true; w.impact = true; }
             if (w.name.equals("DEATH RAY")) { w.stagger = 7; w.boomStyle = 1; w.impact = true; }
-            if (w.name.equals("BOUNCY LASER")) { w.maxBounce = 10; w.angle = 40; w.impact = true; w.boomStyle = 2; }
+            if (w.name.equals("BOUNCY LASER")) { w.maxBounce = 10; w.impact = true; w.boomStyle = 2; }
             if (w.name.equals("FAN")) w.infinite = true;
             if (w.name.equals("LASER")) w.beam = true;
             if (w.name.equals("PROTON RAY")) w.lasso = true;
@@ -219,7 +219,6 @@ public final class Wpn {
             if (w.name.equals("ELECTRIC SPARK")) { w.zap = true; w.splinter = spark; w.nSplinter = 22; w.stun = Robot.BOLT_STUN; }
             if (w.name.equals("PLASMA BOOMERANG")) { w.boomer = true; w.impact = false; w.pierce = true; }
             if (w.name.equals("FAN")) w.fan = true;
-            if (w.name.equals("ZIMM")) w.angle = 40;
             if (w.name.equals("ZIMM") || w.name.equals("SPIKEBALLS") || w.name.equals("HELLRAIDER")) w.impact = true;
             if (w.name.equals("DRONE")) { w.drone = true; w.splinter = missile; w.nSplinter = 0; }
         }
