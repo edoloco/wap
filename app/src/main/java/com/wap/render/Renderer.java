@@ -949,19 +949,26 @@ public final class Renderer {
     /** El agua se nota desplazándose: el frente es redondo y grande, y atrás se estira en una colita (como "<" al ir a la derecha), más larga mientras más rápido va. */
     void aquaBlob(Gfx g, Shot s) {
         float sp = (float) Math.hypot(s.vx, s.vy), ux = sp > .1f ? s.vx / sp : 1, uy = sp > .1f ? s.vy / sp : 0, R = AQUA_R, t = s.age;
-        float L = R * (.5f + 2.1f * Math.min(1, sp / 5f)); // largo de la colita
-        int nf = 18, nb = 12, n = nf + 2 * nb; float[] p = new float[n * 2], q = new float[n * 2]; int k = 0;
+        // la colita sigue el camino recorrido (Shot.trail): se curva como una gota que se arrastra
+        float L = R * (.6f + 2.2f * Math.min(1, sp / 5f)); int m = 1; float[] cx = new float[Shot.TRAIL + 2], cy = new float[Shot.TRAIL + 2], cd = new float[Shot.TRAIL + 2];
+        cx[0] = s.x; cy[0] = s.y; float acc = 0;
+        if (s.trail != null) for (int i = 1; i < s.trailN && acc < L; i++) { float dx = s.trail[2 * i] - cx[m - 1], dy = s.trail[2 * i + 1] - cy[m - 1], dd = (float) Math.hypot(dx, dy); if (dd < .5f) continue;
+            if (acc + dd > L) { float f = (L - acc) / dd; dx *= f; dy *= f; dd = L - acc; } acc += dd; cx[m] = cx[m - 1] + dx; cy[m] = cy[m - 1] + dy; cd[m] = acc; m++; }
+        if (m < 2) { cx[1] = s.x - ux * L; cy[1] = s.y - uy * L; cd[1] = L; m = 2; acc = L; } // recién lanzado: recta hacia atrás
+        float tot = Math.max(1, acc);
+        int nf = 18, n = nf + 2 * m; float[] p = new float[n * 2], q = new float[n * 2]; int k = 0;
         for (int i = 0; i < nf; i++) { float a = -1.5708f + i * 3.1416f / (nf - 1), rr = R * (1 + .07f * (float) Math.sin(3 * a + t * .3f)); // frente redondo
-            float lx = (float) Math.cos(a) * rr * 1.05f, ly = (float) Math.sin(a) * rr; p[2 * k] = lx; p[2 * k + 1] = ly; k++; }
-        for (int i = 1; i <= nb; i++) { float f = i / (float) nb, hw = R * (float) Math.pow(1 - f, 1.35f), wv = (float) Math.sin(t * .35f + f * 4) * f * 3; p[2 * k] = -f * L; p[2 * k + 1] = hw + wv; k++; } // borde de abajo hasta la punta
-        for (int i = nb - 1; i >= 0; i--) { float f = i / (float) nb, hw = R * (float) Math.pow(1 - f, 1.35f), wv = (float) Math.sin(t * .35f + f * 4) * f * 3; p[2 * k] = -f * L; p[2 * k + 1] = -hw + wv; k++; } // y de vuelta por arriba
-        for (int i = 0; i < n; i++) { float lx = p[2 * i], ly = p[2 * i + 1]; p[2 * i] = s.x + lx * ux - ly * uy; p[2 * i + 1] = s.y + lx * uy + ly * ux;
-            float mx = lx * .6f + R * .15f, my = ly * .55f; q[2 * i] = s.x + mx * ux - my * uy - 2; q[2 * i + 1] = s.y + mx * uy + my * ux - 3; }
+            float lx = (float) Math.cos(a) * rr * 1.05f, ly = (float) Math.sin(a) * rr; p[2 * k] = s.x + lx * ux - ly * uy; p[2 * k + 1] = s.y + lx * uy + ly * ux; k++; }
+        for (int side = 1; side >= -1; side -= 2) for (int jj = 0; jj < m; jj++) { int j = side > 0 ? jj : m - 1 - jj; // un borde hasta la punta y el otro de vuelta
+            int a0 = Math.max(0, j - 1), a1 = Math.min(m - 1, j + 1); float tx = cx[a0] - cx[a1], ty = cy[a0] - cy[a1], tn = (float) Math.hypot(tx, ty); if (tn < .01f) { tx = ux; ty = uy; tn = 1; }
+            float nx = -ty / tn, ny = tx / tn, f = cd[j] / tot, hw = R * (float) Math.pow(1 - f, 1.3f) * (j == m - 1 ? 0 : 1);
+            p[2 * k] = cx[j] + nx * hw * side; p[2 * k + 1] = cy[j] + ny * hw * side; k++; }
+        for (int i = 0; i < n; i++) { q[2 * i] = s.x + (p[2 * i] - s.x) * .58f + ux * R * .12f - 2; q[2 * i + 1] = s.y + (p[2 * i + 1] - s.y) * .58f + uy * R * .12f - 3; }
         g.poly(p, 0x663C8CE0, 0xCC7AB8F2, 1.6f); g.poly(q, 0x22B8DCFF, 0, 0);
         float hx = s.x + ux * R * .3f, hy = s.y + uy * R * .3f;
         g.circle(hx - uy * R * .35f - 3, hy + ux * R * .35f * 0 - R * .35f, 3.4f, 0x99FFFFFF, 0, 0); g.circle(hx - 1, hy - R * .5f, 1.5f, 0xAAFFFFFF, 0, 0); // brillo
         for (int i = 0; i < 4; i++) { float a = t * .05f + i * 1.6f, rr = R * (.15f + .13f * i); g.circle(s.x + (float) Math.cos(a) * rr, s.y + (float) Math.sin(a * 1.3f) * rr, 1.5f, 0x88D0EEFF, 0, 0); } // burbujitas
-        if (s.trail != null) for (int i = 4; i < s.trailN; i += 2) { float kk = i / (float) Shot.TRAIL; g.circle(s.trail[2 * i] + (float) Math.sin(i * 2.1f + t * .2f) * 4, s.trail[2 * i + 1] + kk * 6, 1.6f * (1 - kk) + .5f, alpha(0xFF9FD4FF, .8f * (1 - kk)), 0, 0); } // gotitas que deja atrás
+        if (s.trail != null) for (int i = 6; i < s.trailN; i += 2) { float kk = i / (float) Shot.TRAIL; g.circle(s.trail[2 * i] + (float) Math.sin(i * 2.1f + t * .2f) * 4, s.trail[2 * i + 1] + kk * 6, 1.6f * (1 - kk) + .5f, alpha(0xFF9FD4FF, .8f * (1 - kk)), 0, 0); } // gotitas que deja atrás
     }
     /** ICE BRICE: brisa helada de partículas blancas y celestes que siguen su recorrido. */
     void iceBreeze(Gfx g, Shot s) {

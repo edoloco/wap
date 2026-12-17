@@ -588,7 +588,7 @@ public final class Shot {
                 hitCd[r.id] = TONGUE_HIT;
                 if (w.seeker) { g.burnChance(r, owner, .5f); explode(g); return; } // revienta como el NAPALM
                 if (w.breeze) { r.chill(g, owner); g.fx(Fx.ICE, r.px, r.py - r.h / 2f, 1, owner); fade(g); return; } // lo congela
-                r.douse(g); r.soak(g); r.damage(g, w.dmg, c * w.knock, sn * w.knock - 1.2f, owner, x, y); fade(g); return; // el cuerpo de agua revienta en gotas
+                r.douse(g); r.launch(g, c >= 0 ? 1 : -1, owner, w.dmg); r.soak(g); fade(g); return; // el cuerpo de agua revienta en gotas y lo lanza, como las otras armas de agua
             }
             if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, w.aqua ? 14 : 6)) { if (w.seeker) { explode(g); return; } if (w.breeze) { g.run.freeze(g, f); fade(g); return; } g.run.hurtAt(g, f, w.dmg); fade(g); return; }
         }
@@ -602,7 +602,7 @@ public final class Shot {
         if (dead) return; dead = true;
         if (w.seeker) { g.fx(Fx.FIRE, x, y, 1, owner); g.igniteWood(x, y, 10); }
         else if (w.breeze) { g.fx(Fx.ICE, x, y, 2, owner); g.fx(Fx.STEAM, x, y, 0, owner); }
-        else { g.fx(Fx.WAVE, x, y, 26, owner).b = vx < 0 ? -1 : 1; g.fx(Fx.SPLASH, x, y, 5, owner); g.fx(Fx.JET, x, y, 1, owner).b = vx < 0 ? -1 : 1; for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
+        else { int dr = vx < 0 ? -1 : 1; g.fx(Fx.WAVE, x, y, 60, owner).b = dr; g.fx(Fx.WAVE, x, y - 8, 40, owner).b = -dr; for (int k = 0; k < 3; k++) { g.fx(Fx.SPLASH, x + (k - 1) * 10, y + 4, 8, owner); g.fx(Fx.JET, x, y + (k - 1) * 8, 1, owner).b = k == 1 ? -dr : dr; } for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
     }
     /** ICE BRICE: radio de agua del nivel que congela. */
     public static final int BREEZE_SEA = 22;

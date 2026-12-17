@@ -903,6 +903,7 @@ public class Sim {
         // aspecto de las armas nuevas
         World w=flat();Robot a=arm(w,0,"SEEKER FLAMER");run(w,0,2);run(w,Input.A,1);run(w,0,14);run(w,Input.UP,8);run(w,Input.RIGHT,10);shotPng(w,a.droneShot.x,a.droneShot.y,out,"94_seeker_flamer.png");
         w=flat();a=arm(w,0,"ACUA BENDER");run(w,0,2);run(w,Input.A,1);run(w,0,14);run(w,Input.UP,6);run(w,Input.RIGHT,10);shotPng(w,a.droneShot.x,a.droneShot.y,out,"94_acua_bender.png");
+        run(w,Input.DOWN,5);run(w,Input.RIGHT,2);run(w,Input.UP,6);shotPng(w,a.droneShot.x-20,a.droneShot.y,out,"96_acua_curva.png");
         Robot b=w.robots[1];b.px=(int)a.droneShot.x+90;b.py=600;Shot aq2=a.droneShot;for(int i=0;i<40&&!aq2.dead;i++){float d=(float)Math.atan2(b.py-27-aq2.y,b.px-aq2.x);run(w,(Math.cos(d)>.38?Input.RIGHT:0)|(Math.sin(d)>.38?Input.DOWN:0)|(Math.sin(d)<-.38?Input.UP:0),1);}{Renderer rd=new Renderer();rd.reset(w);rd.consume(w,false);rd.freeCam=true;rd.camX=b.px;rd.camY=b.py-30;BufferedImage im2=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g2=new J(im2);for(int i=0;i<4;i++){w.step(new int[2]);rd.consume(w,false);}rd.drawWorld(g2,w,0);ImageIO.write(im2,"png",new File(out,"95_acua_revienta.png"));}
     }
     static void armas93(String out)throws Exception{
@@ -930,7 +931,7 @@ public class Sim {
         w=flat();a=arm(w,0,"SEEKER FLAMER");b=w.robots[1];run(w,0,2);run(w,Input.A,1);run(w,0,14);sk=a.droneShot;run(w,Input.B,1);run(w,0,2);fires=0;for(Shot s:w.shots)if(s.w.look==Wpn.FLAME)fires++;check(sk.dead&&!a.piloting()&&fires==0,"B la apaga sin reventar");
         // ACUA BENDER
         w=flat();a=arm(w,0,"ACUA BENDER");b=w.robots[1];b.px=a.px+160;run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot aq=a.droneShot;check(aq!=null&&aq.w.aqua,"ACUA BENDER: cuerpo de agua manejable");
-        run(w,Input.RIGHT,10);shotPng(w,aq.x,aq.y,out,"93_acua_bender.png");hb=b.hp;int bx=b.px;run(w,Input.RIGHT,30);check(b.hp<hb&&b.soakT>0&&aq.dead,"al chocar revienta en gotas: golpea y moja ("+(hb-b.hp)+")");check(b.px>bx+6,"y empuja fuerte ("+(b.px-bx)+")");
+        run(w,Input.RIGHT,10);shotPng(w,aq.x,aq.y,out,"93_acua_bender.png");hb=b.hp;int bx=b.px;run(w,Input.RIGHT,30);check(b.hp<hb&&b.soakT>0&&aq.dead&&b.thrownT>0,"al chocar revienta en gotas: golpea, moja y lo lanza ("+(hb-b.hp)+")");check(b.px>bx+6,"y empuja fuerte ("+(b.px-bx)+")");
         // ICE BRICE
         w=flat();a=arm(w,0,"ICE BRICE");b=w.robots[1];b.px=a.px+200;run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot ib=a.droneShot;check(ib!=null&&ib.w.breeze,"ICE BRICE: brisa helada manejable como el dron");
         run(w,Input.UP,5);run(w,Input.DOWN,5);run(w,Input.RIGHT,4);shotPng(w,ib.x,ib.y,out,"95_ice_brice.png");for(int i=0;i<60&&!ib.dead;i++)run(w,Input.RIGHT,1);check(b.frozenT>0&&ib.dead,"si toca al rival lo congela");
@@ -958,11 +959,11 @@ public class Sim {
         w=flat();a=arm(w,0,"RAIN CLOUD");b=w.robots[1];dr=w.spawn(W("DRONE"),1,a.px+60,a.py-60,0,0);b.droneShot=dr;dr.ang=-1.57f;Shot cl=w.spawn(W("RAIN CLOUD"),0,a.px+60,a.py-120,0,0);cl.age=2;w.step(new int[2]);w.step(new int[2]);check(dr.dead,"la nube también lo destruye");
         // agua del nivel: el hielo la congela, el fuego la derrite y evapora
         w=flat();w.water=560;for(int i=0;i<10;i++){w.spawn(W("FREEZEE FLOW"),0,820+i*6,540,0,4);w.step(new int[2]);}run(w,0,10);int ice=0;for(int x=780;x<900;x++)for(int y=550;y<575;y++)if(w.t.at(x,y)==Terrain.ICE)ice++;
-        check(ice>200,"el hielo congela la parte del agua del nivel que toca ("+ice+" px)");
+        check(ice>200&&w.water==560,"el hielo congela la parte del agua del nivel que toca, sin cambiar su nivel ("+ice+" px)");
         shotPng(w,850,560,out,"93_agua_congelada.png");
         float y0w=w.water;a=w.robots[0];a.px=850;a.py=556;run(w,0,40);check(a.py<=w.water&&a.grounded,"se puede caminar sobre el agua congelada");
         for(int i=0;i<30;i++){w.spawn(W("FLAMER"),0,830+i%10*4,530,0,3);w.step(new int[2]);}run(w,0,20);int ice2=0;for(int x=780;x<900;x++)for(int y=550;y<575;y++)if(w.t.at(x,y)==Terrain.ICE)ice2++;check(ice2<ice-50,"el fuego derrite el hielo ("+ice+"→"+ice2+")");
-        w=flat();w.water=560;a=arm(w,0,"FLAMER");run(w,0,3);int wl=w.water;run(w,Input.A,1);run(w,0,14);check(w.water>wl,"fuego activado bajo el agua del nivel: la evapora un poco ("+wl+"→"+w.water+")");
+        w=flat();w.water=560;a=arm(w,0,"FLAMER");run(w,0,3);int wl=w.water;run(w,Input.A,1);run(w,0,14);check(w.water==wl,"el agua grande del escenario no cambia de nivel con el fuego ("+wl+"→"+w.water+")");
         w=flat();a=arm(w,0,"FLAMER");run(w,0,3);Shot pw=w.spawn(W("POISON WATER"),1,a.px+14,a.py-31,0,0);run(w,Input.A,1);run(w,0,14);check(pw.dead,"fuego activado dentro de un cuerpo de agua (POISON WATER) lo evapora");
         w=flat();Shot pw2=w.spawn(W("POISON WATER"),1,900,500,0,0);w.step(new int[2]);pw2.freezeWater(w,0);check(pw2.iceT>0,"agua congelada");w.spawn(W("FLAMER"),0,900,470,0,3);for(int i=0;i<10;i++)w.step(new int[2]);check(pw2.iceT==0&&!pw2.dead,"el fuego derrite el agua congelada y vuelve a ser agua");
         // hielo que flota

@@ -1155,7 +1155,8 @@ public final class App {
         }
         if (me.piloting()) { // manejando el dron: cómo se usa y cuánta batería le queda
             Shot d = me.droneShot; float k = d.w.fuse > 0 ? d.life / (float) d.w.fuse : 1;
-            txtS(g, "DRON: CRUCETA GIRA   A MISILES   B EXPLOTA", W / 2, 52, 8, GOLD, 0);
+            String hint = d.w.seeker ? "LENGUA DE FUEGO: CRUCETA GIRA   B LA APAGA" : d.w.aqua ? "CUERPO DE AGUA: CRUCETA GIRA   B LO SUELTA" : d.w.breeze ? "BRISA HELADA: CRUCETA GIRA   B LA DESHACE" : d.w.cursor ? "PILAR: CRUCETA MUEVE LA X   A LEVANTA   B CANCELA" : "DRON: CRUCETA GIRA   A MISILES   B EXPLOTA"; // cada arma manejable dice lo suyo
+            txtS(g, hint, W / 2, 52, fit(hint, 8, W - 10), GOLD, 0);
             g.rect(W / 2 - 40, 56, 80, 4, 0xFF0B0F2A); g.rect(W / 2 - 40, 56, 80 * k, 4, k < .2f ? RED : MINT);
         }
         if (online && ls != null) { // calidad de la conexión, para saber si la lentitud es de la red

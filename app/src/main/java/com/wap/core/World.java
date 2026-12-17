@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 52;
+    public static final int RULES = 53;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -718,7 +718,7 @@ public final class World {
             if (s.w.poison && (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < (Shot.POISON_R + 4) * (Shot.POISON_R + 4)) { s.dead = true; any = true; fx(Fx.STEAM, s.x, s.y, 1, by); fx(Fx.STEAM, s.x - 14, s.y + 6, 1, by); }
             else if (s.w.aqua && Math.abs(s.x - x) < 16 && Math.abs(s.y - y) < 16) { s.dead = true; any = true; fx(Fx.STEAM, s.x, s.y, 1, by); }
             else if (s.w.geyser && s.bPhase == 2 && Math.abs(s.x - x) < 16 && y < s.y + 2 && y > s.y - Shot.GEY_H) { s.dead = true; any = true; fx(Fx.STEAM, s.x, y, 1, by); } }
-        if (wet(y) && !t.locked) { if (water0 == -2) water0 = water; if (water < water0 + EVAP_MAX) { water = Math.min(water0 + EVAP_MAX, water + EVAP); any = true; } fx(Fx.STEAM, x, water, 1, by); fx(Fx.STEAM, x + 20, water, 1, by); }
+        if (wet(y)) { fx(Fx.STEAM, x, water, 1, by); fx(Fx.STEAM, x + 20, water, 1, by); } // el agua grande del escenario no cambia de nivel: solo echa vapor
         if (any) fx(Fx.SOAK, x, y, 1, by);
     }
     /** ROCK PILAR: el pilar sale del suelo bajo la X (o de la superficie, si la X quedó dentro de la tierra), del color de esa plataforma. */
