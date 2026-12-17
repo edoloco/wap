@@ -903,6 +903,7 @@ public class Sim {
         // aspecto de las armas nuevas
         World w=flat();Robot a=arm(w,0,"SEEKER FLAMER");run(w,0,2);run(w,Input.A,1);run(w,0,14);run(w,Input.UP,8);run(w,Input.RIGHT,10);shotPng(w,a.droneShot.x,a.droneShot.y,out,"94_seeker_flamer.png");
         w=flat();a=arm(w,0,"ACUA BENDER");run(w,0,2);run(w,Input.A,1);run(w,0,14);run(w,Input.UP,6);run(w,Input.RIGHT,10);shotPng(w,a.droneShot.x,a.droneShot.y,out,"94_acua_bender.png");
+        Robot b=w.robots[1];b.px=(int)a.droneShot.x+90;b.py=600;Shot aq2=a.droneShot;for(int i=0;i<40&&!aq2.dead;i++){float d=(float)Math.atan2(b.py-27-aq2.y,b.px-aq2.x);run(w,(Math.cos(d)>.38?Input.RIGHT:0)|(Math.sin(d)>.38?Input.DOWN:0)|(Math.sin(d)<-.38?Input.UP:0),1);}{Renderer rd=new Renderer();rd.reset(w);rd.consume(w,false);rd.freeCam=true;rd.camX=b.px;rd.camY=b.py-30;BufferedImage im2=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g2=new J(im2);for(int i=0;i<4;i++){w.step(new int[2]);rd.consume(w,false);}rd.drawWorld(g2,w,0);ImageIO.write(im2,"png",new File(out,"95_acua_revienta.png"));}
     }
     static void armas93(String out)throws Exception{
         // RAIN CLOUD: lluvia ácida verde
@@ -925,10 +926,19 @@ public class Sim {
         Shot sk=a.droneShot;float sy=sk.y;run(w,Input.UP,10);check(sk.y<sy-20,"la cruceta la dirige ("+(int)(sy-sk.y)+")");run(w,Input.DOWN,6);run(w,Input.RIGHT,4);
         shotPng(w,sk.x,sk.y,out,"93_seeker_flamer.png");
         hb=b.hp;for(int i=0;i<60&&!sk.dead;i++){float d=(float)Math.atan2(b.py-27-sk.y,b.px-sk.x);int in=(Math.cos(d)>.38?Input.RIGHT:0)|(Math.cos(d)<-.38?Input.LEFT:0)|(Math.sin(d)>.38?Input.DOWN:0)|(Math.sin(d)<-.38?Input.UP:0);run(w,in,1);}
-        check(b.hp<hb,"quema a quien toca sin explotar ("+(hb-b.hp)+")");run(w,Input.B,1);run(w,0,2);check(sk.dead&&!a.piloting(),"B la apaga y vuelve el control");
+        int fires=0;for(Shot s:w.shots)if(s.w.look==Wpn.FLAME&&!s.dead)fires++;check(b.hp<hb&&sk.dead&&fires>10,"al chocar con el rival revienta como el NAPALM ("+(hb-b.hp)+", "+fires+" llamas)");check(!a.piloting(),"y vuelve el control");
+        w=flat();a=arm(w,0,"SEEKER FLAMER");b=w.robots[1];run(w,0,2);run(w,Input.A,1);run(w,0,14);sk=a.droneShot;run(w,Input.B,1);run(w,0,2);fires=0;for(Shot s:w.shots)if(s.w.look==Wpn.FLAME)fires++;check(sk.dead&&!a.piloting()&&fires==0,"B la apaga sin reventar");
         // ACUA BENDER
         w=flat();a=arm(w,0,"ACUA BENDER");b=w.robots[1];b.px=a.px+160;run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot aq=a.droneShot;check(aq!=null&&aq.w.aqua,"ACUA BENDER: cuerpo de agua manejable");
-        run(w,Input.RIGHT,10);shotPng(w,aq.x,aq.y,out,"93_acua_bender.png");hb=b.hp;int bx=b.px;run(w,Input.RIGHT,30);check(b.hp<hb&&b.soakT>0,"golpea y moja ("+(hb-b.hp)+")");check(b.px>bx+6,"y empuja fuerte ("+(b.px-bx)+")");
+        run(w,Input.RIGHT,10);shotPng(w,aq.x,aq.y,out,"93_acua_bender.png");hb=b.hp;int bx=b.px;run(w,Input.RIGHT,30);check(b.hp<hb&&b.soakT>0&&aq.dead,"al chocar revienta en gotas: golpea y moja ("+(hb-b.hp)+")");check(b.px>bx+6,"y empuja fuerte ("+(b.px-bx)+")");
+        // ICE BRICE
+        w=flat();a=arm(w,0,"ICE BRICE");b=w.robots[1];b.px=a.px+200;run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot ib=a.droneShot;check(ib!=null&&ib.w.breeze,"ICE BRICE: brisa helada manejable como el dron");
+        run(w,Input.UP,5);run(w,Input.DOWN,5);run(w,Input.RIGHT,4);shotPng(w,ib.x,ib.y,out,"95_ice_brice.png");for(int i=0;i<60&&!ib.dead;i++)run(w,Input.RIGHT,1);check(b.frozenT>0&&ib.dead,"si toca al rival lo congela");
+        w=flat();a=arm(w,0,"ICE BRICE");b=w.robots[1];b.px=1700;run(w,0,2);run(w,Input.A,1);run(w,0,14);ib=a.droneShot;for(int y=420;y<600;y++)for(int x=760;x<800;x++)w.t.m[y*1800+x]=1;
+        for(int i=0;i<80&&!ib.dead;i++)run(w,Input.RIGHT,1);Shot iw=null;for(Shot s:w.shots)if(s.w.iwall&&!s.dead)iw=s;run(w,0,30);check(iw!=null&&iw.x<760&&iw.x>700,"si toca algo sólido levanta un muro de hielo ahí ("+(iw==null?-1:(int)iw.x)+")");
+        shotPng(w,740,540,out,"95_ice_brice_muro.png");
+        w=flat();w.water=560;a=arm(w,0,"ICE BRICE");run(w,0,2);a.py=530;run(w,Input.A,1);run(w,0,14);ib=a.droneShot;for(int i=0;i<40&&!ib.dead;i++)run(w,Input.DOWN|Input.RIGHT,1);int ic=0;for(int x=0;x<1800;x++)for(int y=550;y<570;y++)if(w.t.at(x,y)==Terrain.ICE)ic++;check(ic>150,"si toca el agua la congela ("+ic+")");
+        w=flat();Shot pz=w.spawn(W("POISON WATER"),1,900,500,0,0);w.step(new int[2]);Shot b2=w.spawn(W("ICE BRICE"),0,900,500,0,0);w.robots[0].droneShot=b2;w.step(new int[2]);w.step(new int[2]);check(pz.iceT>0,"y congela los cuerpos de agua (POISON WATER)");
         // ROCK PILAR
         w=flat();a=arm(w,0,"ROCK PILAR");b=w.robots[1];b.px=a.px+220;for(int y=600;y<640;y++)for(int x=b.px-60;x<b.px+60;x++)w.t.tex[y*1800+x]=0xFF22AA44;
         run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot xc=a.droneShot;check(xc!=null&&xc.w.cursor,"ROCK PILAR: aparece la X");
@@ -1055,7 +1065,7 @@ public class Sim {
         determinismNew();
     }
     static void determinismNew(){
-        String[] ws={"LAVA BUCKET","FIRE WHIP","SNOWBALL","TESLA COIL","CHAIN LIGHTNING","BLACK HOLE BOMB","TELEPORT ORB","SAND STORM","SPRING MINE","SEEKER FLAMER","ACUA BENDER","ROCK PILAR","RAIN CLOUD","PLASMA BOOMERANG","FAN","FREEZEE FLOW","FLAMER"};
+        String[] ws={"LAVA BUCKET","FIRE WHIP","SNOWBALL","TESLA COIL","CHAIN LIGHTNING","BLACK HOLE BOMB","TELEPORT ORB","SAND STORM","SPRING MINE","SEEKER FLAMER","ACUA BENDER","ROCK PILAR","RAIN CLOUD","PLASMA BOOMERANG","FAN","FREEZEE FLOW","FLAMER","ICE BRICE"};
         for(String n:ws){int[] h=new int[2];for(int rep=0;rep<2;rep++){World w=flat();Robot a=w.robots[0],b=w.robots[1];b.px=a.px+220;for(int k=0;k<4;k++){a.loadout[k]=W(n);b.loadout[k]=W(n);}a.ammo[3]=W(n).clip;b.ammo[3]=W(n).clip;b.facing=-1;
             for(int i=0;i<400;i++)w.step(new int[]{i%50<20?Input.A:0,i%70<25?Input.A|Input.LEFT:0});h[rep]=w.hash();}
             check(h[0]==h[1],"determinista: "+n);}

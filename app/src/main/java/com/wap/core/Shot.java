@@ -75,7 +75,7 @@ public final class Shot {
     /** ICE WALL: pilar de hielo (26 × 72) que sale del suelo con vapor y es sólido. Tiene física: cae y se desliza.
      *  Al empujarlo arranca y acelera solo hasta la velocidad del ICE THROW; contra una pared se rompe; a un rival lo golpea (100) y se rompe. */
     public static final int WALL_W = 26, WALL_H = 72, WALL_LIFE = 600; public static final float WALL_ACC = .25f;
-    public int wallH; float wpx, wpy; int wph = -1;
+    public int wallH; float wpx, wpy; int wph = -1; boolean placed; // placed: lo puso el ICE BRICE donde chocó (no junto a su dueño)
     public void wallPaint(World g, boolean on) {
         int x0 = Math.round(on ? x : wpx) - WALL_W / 2, b = Math.round(on ? y : wpy), hh = on ? wallH : wph; if (hh <= 0) return;
         for (int yy = b - hh; yy < b; yy++) for (int xx = x0; xx < x0 + WALL_W; xx++) { int k = g.t.at(xx, yy); if (on) { if (k == 0 || k == Terrain.DEBRIS || k == Terrain.DECOR) g.t.set(xx, yy, Terrain.KINETIC); } else if (k == Terrain.KINETIC) g.t.set(xx, yy, 0); }
@@ -83,7 +83,7 @@ public final class Shot {
     }
     void wallMove(World g) {
         if (age == 1) { Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; int f = o != null && o.facing < 0 ? -1 : 1;
-            if (o != null) { x = o.px + f * (Robot.HW + WALL_W / 2 + 10); y = o.py - 30; }
+            if (o != null && !placed) { x = o.px + f * (Robot.HW + WALL_W / 2 + 10); y = o.py - 30; }
             int n = 0; while (n < 200 && !g.t.solid((int) x, (int) y + 1)) { y++; n++; } while (g.t.solid((int) x, (int) y) && n-- > -60) y--; y += 1; // base en el suelo
             vx = vy = 0; held = -1; bPhase = 0; g.fx(Fx.STEAM, x, y, 1, owner); }
         if (age > WALL_LIFE) { wallPaint(g, false); dead = true; g.fx(Fx.ICE, x, y - WALL_H / 2f, 2, owner); g.fx(Fx.STEAM, x, y, 0, owner); return; }
@@ -531,7 +531,7 @@ public final class Shot {
     private void droneMove(World g) {
         Robot o = g.robots[owner];
         if (w.cursor) { cursorMove(g, o); return; }
-        if (w.seeker || w.aqua) { tongueMove(g, o); return; }
+        if (w.seeker || w.aqua || w.breeze) { tongueMove(g, o); return; }
         if (o.droneShot != this || !o.alive()) { explode(g); return; } // sin piloto, explota
         int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
         if (dx != 0 || dy != 0) {
@@ -570,6 +570,7 @@ public final class Shot {
         int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
         if (dx != 0 || dy != 0) { float d = (float) StrictMath.atan2(dy, dx) - ang; while (d > 3.14159265f) d -= 6.2831853f; while (d < -3.14159265f) d += 6.2831853f; ang += Math.max(-TONGUE_TURN, Math.min(TONGUE_TURN, d)); }
         if (w.seeker && g.wet(y)) { g.evaporate(x, y, owner); fade(g); return; } // la lengua se apaga en el agua
+        if (w.breeze && g.wet(y)) { g.freezeSea(x, BREEZE_SEA); fade(g); return; } // la brisa congela el agua que toca
         float c = (float) StrictMath.cos(ang), sn = (float) StrictMath.sin(ang), sp = w.speed * (w.aqua && g.wet(y) ? 1.3f : 1);
         vx = c * sp; vy = sn * sp;
         if ((in & Input.B) != 0 && (ctlPrev & Input.B) == 0 && age > 6) { fade(g); return; }
@@ -578,16 +579,21 @@ public final class Shot {
         int n = (int) (sp / 2) + 1;
         for (int i = 0; i < n; i++) {
             x += vx / n; y += vy / n;
-            if (g.t.solid((int) x, (int) y)) { x -= vx / n; y -= vy / n; if (w.seeker) g.igniteWood(x + c * 4, y + sn * 4, 8); g.hitProp(x + c * 3, y + sn * 3, w.dmg * 3, vx, vy); fade(g); return; }
+            if (g.t.solid((int) x, (int) y)) { x -= vx / n; y -= vy / n;
+                if (w.seeker) { g.igniteWood(x + c * 4, y + sn * 4, 8); explode(g); return; } // revienta como el NAPALM
+                if (w.breeze) { iceWallAt(g, x - c * (WALL_W / 2f + 2), y - sn * 4); fade(g); return; } // contra lo sólido: muro de hielo
+                g.hitProp(x + c * 3, y + sn * 3, w.dmg * 3, vx, vy); fade(g); return; }
             float pad = w.aqua ? 16 : 6; // el cuerpo de agua es más grande
             for (Robot r : g.robots) if (r.alive() && r.id != owner && hitCd[r.id] == 0 && Math.abs(r.px - x) < Robot.HW + pad && y > r.py - r.h - pad && y < r.py + pad) {
                 hitCd[r.id] = TONGUE_HIT;
-                if (w.seeker) { r.damage(g, w.dmg, c * w.knock, -.6f, owner, x, y); g.burnChance(r, owner, .35f); g.fx(Fx.FIRE, x, y, 0, owner); }
-                else { r.douse(g); r.soak(g); r.damage(g, w.dmg, c * w.knock, sn * w.knock - 1.2f, owner, x, y); g.fx(Fx.JET, x, y, 0, owner).b = (int) (StrictMath.toDegrees(ang)); }
+                if (w.seeker) { g.burnChance(r, owner, .5f); explode(g); return; } // revienta como el NAPALM
+                if (w.breeze) { r.chill(g, owner); g.fx(Fx.ICE, r.px, r.py - r.h / 2f, 1, owner); fade(g); return; } // lo congela
+                r.douse(g); r.soak(g); r.damage(g, w.dmg, c * w.knock, sn * w.knock - 1.2f, owner, x, y); fade(g); return; // el cuerpo de agua revienta en gotas
             }
-            if (g.run != null && age % TONGUE_HIT == 0 && g.run.hurtFoe(g, x, y, w.dmg, w.seeker ? 0 : 1)) { }
+            if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, w.aqua ? 14 : 6)) { if (w.seeker) { explode(g); return; } if (w.breeze) { g.run.freeze(g, f); fade(g); return; } g.run.hurtAt(g, f, w.dmg); fade(g); return; }
         }
         if (w.seeker && age % 3 == 0) g.fx(Fx.SMOKE, x - c * 6, y - sn * 6, 1, 0);
+        if (w.breeze && age % 5 == 0) for (int k = 0; k < g.fires.size(); k++) { int[] f = g.fires.get(k); if (Math.abs(f[0] - x) < 22 && Math.abs(f[1] - y) < 22) g.fires.remove(k--); } // la brisa helada apaga la madera
         System.arraycopy(trail, 0, trail, 2, TRAIL * 2 - 2); trail[0] = x; trail[1] = y; trailN = Math.min(TRAIL, trailN + 1);
         if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
     }
@@ -595,7 +601,15 @@ public final class Shot {
     void fade(World g) {
         if (dead) return; dead = true;
         if (w.seeker) { g.fx(Fx.FIRE, x, y, 1, owner); g.igniteWood(x, y, 10); }
-        else { g.fx(Fx.WAVE, x, y, 18, owner).b = 0; for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
+        else if (w.breeze) { g.fx(Fx.ICE, x, y, 2, owner); g.fx(Fx.STEAM, x, y, 0, owner); }
+        else { g.fx(Fx.WAVE, x, y, 26, owner).b = vx < 0 ? -1 : 1; g.fx(Fx.SPLASH, x, y, 5, owner); g.fx(Fx.JET, x, y, 1, owner).b = vx < 0 ? -1 : 1; for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
+    }
+    /** ICE BRICE: radio de agua del nivel que congela. */
+    public static final int BREEZE_SEA = 22;
+    /** Levanta un muro de hielo (el del ICE WALL) en ese punto: cae hasta el suelo. */
+    void iceWallAt(World g, float wx, float wy) {
+        int i = Wpn.index("ICE WALL"); if (!Wpn.ALL[i].iwall) return;
+        Shot s = g.spawn(Wpn.ALL[i], owner, wx, wy, 0, 0); if (s != null) s.placed = true;
     }
     /** ROCK PILAR: la X atraviesa todo y se mueve con la cruceta (sin inercia); A levanta el pilar en el suelo bajo ella, B la cancela. Solo la ve su dueño. */
     public static final float XPILAR_V = 6;
@@ -785,7 +799,7 @@ public final class Shot {
     /** TOXIC FOG: donde choca se abre una nube grande. */
     void fogCloud(World g) { g.fog(x, y, 44, owner); for (int k = 0; k < 4; k++) g.fog(x + (k % 2 == 0 ? -1 : 1) * 30, y + (k < 2 ? -18 : 14), 30, owner); g.fx(Fx.STEAM, x, y, 2, owner); }
     public void explode(World g) {
-        if (w.seeker || w.aqua) { fade(g); return; } if (w.cursor) { dead = true; return; } // no explotan: se deshacen
+        if (w.aqua || w.breeze) { fade(g); return; } if (w.cursor) { dead = true; return; } // no explotan: se deshacen (la lengua de fuego revienta como el NAPALM)
         if (w.spike) { needleAt(g, x, y); dead = true; return; }
         if (w.fog) { fogCloud(g); dead = true; return; }
         dead = true;

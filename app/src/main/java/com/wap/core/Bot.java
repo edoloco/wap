@@ -74,7 +74,7 @@ public final class Bot {
         if (dx > 0) out |= Input.RIGHT; if (dx < 0) out |= Input.LEFT; if (dy > 0) out |= Input.DOWN; if (dy < 0) out |= Input.UP;
         float off = want - d.ang; while (off > 3.14159265f) off -= 6.2831853f; while (off < -3.14159265f) off += 6.2831853f;
         if (Math.abs(off) < .25f && dist < 320 && clear(g, d.x, d.y, e.px, e.py - 26) && r.f() < .5f + skill * .4f) out |= Input.A;
-        if (d.w.seeker || d.w.aqua) return out & ~Input.A; // la lengua y el cuerpo de agua: solo apuntarle
+        if (d.w.seeker || d.w.aqua || d.w.breeze) return out & ~Input.A; // la lengua y el cuerpo de agua: solo apuntarle
         if (dist < 22 || d.life > 0 && d.life < 20) out |= Input.B;
         return out;
     }

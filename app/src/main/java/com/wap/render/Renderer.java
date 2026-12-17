@@ -852,7 +852,8 @@ public final class Renderer {
             case Wpn.SPARK: { int e = s.w.element; g.glow(s.x, s.y, e == Wpn.E_ELEC ? 7 : 5, e == Wpn.E_PLASMA ? 0xEEA64CFF : e == Wpn.E_ELEC ? 0xEEFFE040 : 0xEEFF9A2A); g.circle(s.x, s.y, 1.2f, e == Wpn.E_PLASMA ? 0xFFF0DDFF : 0xFFFFF0C0, 0, 0); break; }
             case Wpn.DIRT: g.glow(s.x, s.y, 12, 0xEEB98CFF); g.glow(s.x, s.y, 5, 0xFFFFFFFF); break;
             case Wpn.MINE: if (s.age / 12 % 2 == 0) g.glow(s.x, s.y - 1, 6, 0xEEFF2A2A); break;
-            case Wpn.SEEKER: seekerFlame(g, s); break; // como el FLAMER: bolas de fuego que brillan, amarillas en la punta y naranjas en la cola
+            case Wpn.SEEKER: seekerFlame(g, s); break;
+            case Wpn.ICEB: { g.glow(s.x, s.y, 18, 0x55CFEFFF); if (s.trail != null) for (int i = 3; i < s.trailN; i += 4) g.glow(s.trail[2 * i], s.trail[2 * i + 1], 12 - i * .5f, alpha(0xFFBFE8FF, .35f - i * .02f)); break; } // como el FLAMER: bolas de fuego que brillan, amarillas en la punta y naranjas en la cola
             case Wpn.DRONE: { g.glow(s.x, s.y, 12, 0x30FFFFFF); boolean low = s.life > 0 && s.life < 120; if (s.age / (low ? 4 : 10) % 2 == 0) g.glow(s.x, s.y - 4, 5, low ? 0xEEFF3A3A : 0xEE6AFF6A); break; } // luz: verde; roja y rápida si se acaba la batería
             case Wpn.MISSILE: { float n = Math.max(1, sp); g.glow(s.x - s.vx / n * 4, s.y - s.vy / n * 4, 4 + (s.age % 2), 0xEEFF8A2A); break; }
             case Wpn.GRENADE: if (s.age % 8 < 4) g.glow(s.x, s.y - 4, 3, 0xCCFFB02A); break;
@@ -945,7 +946,32 @@ public final class Renderer {
     }
     /** ACUA BENDER: un cuerpo de agua como la burbuja del POISON WATER, pero azul y más chico. */
     public static final float AQUA_R = 18;
-    void aquaBlob(Gfx g, Shot s) { blob(g, s, AQUA_R, 0x553C8CE0, 0xCC7AB8F2, 0x22B8DCFF, 0x88D0EEFF); }
+    /** El agua se nota desplazándose: el frente es redondo y grande, y atrás se estira en una colita (como "<" al ir a la derecha), más larga mientras más rápido va. */
+    void aquaBlob(Gfx g, Shot s) {
+        float sp = (float) Math.hypot(s.vx, s.vy), ux = sp > .1f ? s.vx / sp : 1, uy = sp > .1f ? s.vy / sp : 0, R = AQUA_R, t = s.age;
+        float L = R * (.5f + 2.1f * Math.min(1, sp / 5f)); // largo de la colita
+        int nf = 18, nb = 12, n = nf + 2 * nb; float[] p = new float[n * 2], q = new float[n * 2]; int k = 0;
+        for (int i = 0; i < nf; i++) { float a = -1.5708f + i * 3.1416f / (nf - 1), rr = R * (1 + .07f * (float) Math.sin(3 * a + t * .3f)); // frente redondo
+            float lx = (float) Math.cos(a) * rr * 1.05f, ly = (float) Math.sin(a) * rr; p[2 * k] = lx; p[2 * k + 1] = ly; k++; }
+        for (int i = 1; i <= nb; i++) { float f = i / (float) nb, hw = R * (float) Math.pow(1 - f, 1.35f), wv = (float) Math.sin(t * .35f + f * 4) * f * 3; p[2 * k] = -f * L; p[2 * k + 1] = hw + wv; k++; } // borde de abajo hasta la punta
+        for (int i = nb - 1; i >= 0; i--) { float f = i / (float) nb, hw = R * (float) Math.pow(1 - f, 1.35f), wv = (float) Math.sin(t * .35f + f * 4) * f * 3; p[2 * k] = -f * L; p[2 * k + 1] = -hw + wv; k++; } // y de vuelta por arriba
+        for (int i = 0; i < n; i++) { float lx = p[2 * i], ly = p[2 * i + 1]; p[2 * i] = s.x + lx * ux - ly * uy; p[2 * i + 1] = s.y + lx * uy + ly * ux;
+            float mx = lx * .6f + R * .15f, my = ly * .55f; q[2 * i] = s.x + mx * ux - my * uy - 2; q[2 * i + 1] = s.y + mx * uy + my * ux - 3; }
+        g.poly(p, 0x663C8CE0, 0xCC7AB8F2, 1.6f); g.poly(q, 0x22B8DCFF, 0, 0);
+        float hx = s.x + ux * R * .3f, hy = s.y + uy * R * .3f;
+        g.circle(hx - uy * R * .35f - 3, hy + ux * R * .35f * 0 - R * .35f, 3.4f, 0x99FFFFFF, 0, 0); g.circle(hx - 1, hy - R * .5f, 1.5f, 0xAAFFFFFF, 0, 0); // brillo
+        for (int i = 0; i < 4; i++) { float a = t * .05f + i * 1.6f, rr = R * (.15f + .13f * i); g.circle(s.x + (float) Math.cos(a) * rr, s.y + (float) Math.sin(a * 1.3f) * rr, 1.5f, 0x88D0EEFF, 0, 0); } // burbujitas
+        if (s.trail != null) for (int i = 4; i < s.trailN; i += 2) { float kk = i / (float) Shot.TRAIL; g.circle(s.trail[2 * i] + (float) Math.sin(i * 2.1f + t * .2f) * 4, s.trail[2 * i + 1] + kk * 6, 1.6f * (1 - kk) + .5f, alpha(0xFF9FD4FF, .8f * (1 - kk)), 0, 0); } // gotitas que deja atrás
+    }
+    /** ICE BRICE: brisa helada de partículas blancas y celestes que siguen su recorrido. */
+    void iceBreeze(Gfx g, Shot s) {
+        int n = s.trail == null ? 0 : s.trailN; int t = s.age;
+        for (int i = 0; i < n; i++) { float k = i / (float) Shot.TRAIL, x = s.trail[2 * i], y = s.trail[2 * i + 1], sp = 4 + 10 * k;
+            for (int j = 0; j < 3; j++) { int h = hash(i * 7 + j, t / 3 + i); float ox = ((h & 255) / 255f - .5f) * sp * 2, oy = ((h >> 8 & 255) / 255f - .5f) * sp * 2, z = 1 + (h >> 16 & 1);
+                g.rect(Math.round(x + ox), Math.round(y + oy), z, z, alpha((h >> 17 & 3) == 0 ? 0xFFBFE8FF : 0xFFFFFFFF, .95f - k * .7f)); } }
+        for (int j = 0; j < 7; j++) { int h = hash(j, t / 2); float ox = ((h & 255) / 255f - .5f) * 12, oy = ((h >> 8 & 255) / 255f - .5f) * 12; g.rect(Math.round(s.x + ox), Math.round(s.y + oy), 2, 2, j % 3 == 0 ? 0xFFBFE8FF : 0xFFFFFFFF); }
+        g.circle(s.x, s.y, 2.2f, 0xFFFFFFFF, 0, 0);
+    }
     static boolean rock(World w, int x, int y) { for (World.Pillar q : w.pillars) if (q.wait == 0 && q.at(x, y)) return true; return false; }
     /** Cara de la roca en el punto del mundo (x, y): bandas diagonales, cada una con su matiz de gris. */
     static int face(int x, int y) { int band = (int) Math.floor((x - y * .55f) / 11f); return (int) (World.Pillar.jag(17, band) * 4); }
@@ -1210,6 +1236,7 @@ public final class Renderer {
             case Wpn.GLOVE: glove(g, s.x, s.y, s.vx > 0 ? 1 : -1, RobotArt.COLOR[s.owner]); break;
             case Wpn.DRONE: drone(g, s); break;
             case Wpn.SEEKER: break; // todo es luz (seekerFlame)
+            case Wpn.ICEB: iceBreeze(g, s); break;
             case Wpn.AQUA: break; // se dibuja encima de los personajes, como el POISON WATER
             case Wpn.XPILAR: break; // la X se dibuja aparte (solo para su dueño)
             case Wpn.MISSILE: g.save(); g.translate(s.x, s.y); g.rotate(a); g.poly(new float[]{-3.5f,-1, 1.5f,-1, 3.5f,0, 1.5f,1, -3.5f,1}, 0xFFD8D8E0, 0x99000000, .5f); g.restore(); break;

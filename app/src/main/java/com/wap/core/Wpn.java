@@ -1,7 +1,7 @@
 package com.wap.core;
 /** Definición de un arma: cargador, tiempo de recarga y comportamiento del proyectil, al estilo de la tabla de armas de Liero. */
 public final class Wpn {
-    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28, WAVE = 29, JET = 30, SHARD = 31, BOOMER = 32, HURRI = 33, BREEZE = 34, NEEDLE = 35, ZAP = 36, CUBE = 37, IWALL = 38, POISON = 39, ROCK = 40, FOG = 41, VACUUM = 42, FEATHER = 43, GEYSER = 44, CLOUD = 45, MUD = 46, BOULDER = 47, MAGNET = 48, LAVA = 49, LAVAF = 50, SNOW = 51, TESLA = 52, HOLE = 53, TELE = 54, SAND = 55, SPRING = 56, SEEKER = 57, AQUA = 58, XPILAR = 59;
+    public static final int BULLET = 0, ROCKET = 1, GRENADE = 2, MINE = 3, FLAME = 4, SPIKE = 5, DIRT = 6, ORB = 7, NUKE = 8, SPARK = 9, CRATE = 10, LEMON = 11, PLASMA = 12, GREEN = 13, BLASER = 14, LIGHT = 15, RAY = 16, GAS = 17, WIND = 18, GLOVE = 19, PROTON = 20, TRAP = 21, DRONE = 22, MISSILE = 23, FIREBALL = 24, PILLAR = 25, BUBBLE = 26, ICE = 27, TORNADO = 28, WAVE = 29, JET = 30, SHARD = 31, BOOMER = 32, HURRI = 33, BREEZE = 34, NEEDLE = 35, ZAP = 36, CUBE = 37, IWALL = 38, POISON = 39, ROCK = 40, FOG = 41, VACUUM = 42, FEATHER = 43, GEYSER = 44, CLOUD = 45, MUD = 46, BOULDER = 47, MAGNET = 48, LAVA = 49, LAVAF = 50, SNOW = 51, TESLA = 52, HOLE = 53, TELE = 54, SAND = 55, SPRING = 56, SEEKER = 57, AQUA = 58, XPILAR = 59, ICEB = 60;
     /** name: identificador (no cambia; con él se guardan las armas elegidas). label: nombre que se muestra. */
     public String name, desc = "", label;
     /** Arma original de la que viene (para las creadas en armas.txt; decide, por ejemplo, el sonido). */
@@ -34,14 +34,14 @@ public final class Wpn {
     public static final class Art { public float[][] polys; public int fill, stroke; public float sw; public boolean eo; }
     /** Nombres de los aspectos para armas.txt, en el orden de las constantes BULLET..MISSILE. */
     public static final String[] LOOKS = {"BALA", "COHETE", "GRANADA", "MINA", "FUEGO", "PUAS", "TIERRA", "ORBE", "NUKE", "CHISPA", "CAPSULAS", "LIMON", "PLASMA",
-        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO", "OLA", "CHORRO", "CRISTAL", "BUMERAN", "HURACAN", "BRISA", "AGUJA", "RAYITO", "CUBO", "MURO", "VENENO", "ROCA", "NIEBLA", "REMOLINO", "PLUMA", "GEISER", "NUBE", "BARRO", "PEÑASCO", "IMAN", "BALDE", "LAVA", "NIEVE", "BOBINA", "AGUJERO", "TELEPORTE", "ARENA", "RESORTE", "LENGUA", "CUERPOAGUA", "PILAR"};
+        "VERDE", "LASER", "LUZ", "RAYO", "GAS", "VIENTO", "GUANTE", "PROTON", "TRAMPA", "DRON", "MISIL", "BOLAFUEGO", "LLAMA", "BURBUJA", "HIELO", "TORNADO", "OLA", "CHORRO", "CRISTAL", "BUMERAN", "HURACAN", "BRISA", "AGUJA", "RAYITO", "CUBO", "MURO", "VENENO", "ROCA", "NIEBLA", "REMOLINO", "PLUMA", "GEISER", "NUBE", "BARRO", "PEÑASCO", "IMAN", "BALDE", "LAVA", "NIEVE", "BOBINA", "AGUJERO", "TELEPORTE", "ARENA", "RESORTE", "LENGUA", "CUERPOAGUA", "PILAR", "BRISAHIELO"};
     public static final int MAX_ART_POINTS = 600;
     public int charge, clip = 1, delay = 20, reload = 100, parts = 1, fuse = 0, look = BULLET;
     public float spread, speed = 10, grav, bounce, drag = 1, accel, dmg, knock = 1, recoil, lob, jitter;
     public int radius, dig;          // radio de explosión (0 = sin explosión) y radio de excavación
     public boolean punch, infinite, lasso, trap, beam, pierce, sticky, burn, impact = true, smoke, fan, jet, shard, boomer, hurricane, spike, needle, zap, safe, cube, hopUp, iwall, poison, quake, rock, arc, fog, dash, vacuum, feather, geyser, cloud, mud, boulder, magnet, lava, lavaFlow, whip, snow, tesla, chain, hole, tele, sand, spring; public int stun;
     /** SEEKER FLAMER (lengua de fuego) y ACUA BENDER (cuerpo de agua): se manejan como el dron. ROCK PILAR: una X que solo ve quien la maneja; con A levanta un pilar. */
-    public boolean seeker, aqua, cursor;
+    public boolean seeker, aqua, cursor, breeze;
     /** RIFLE: mira láser roja (se dibuja mientras es el arma en uso o al apuntar con X). */
     public boolean sight;
     public Wpn splinter; public int nSplinter, dropEvery, hops, addDirt, trigger, maxBounce, stagger, boomStyle; public float angle;
@@ -158,15 +158,16 @@ public final class Wpn {
             new Wpn("SPRING MINE", "Resorte en el suelo: lanza por los aires a quien lo pisa; a ti te sirve de trampolín").mag(2, 25, 160).shot(1, 2, 4.5f).phys(.25f, 0, 1).hit(6, 0, 0).look(SPRING).lob(20),
             new Wpn("ICE SHOTTER", "Cristales de hielo; con tres seguidos el rival se congela").mag(3, 12, 110).shot(1, 0, 9.5f).phys(0, 0, 1).hit(9, 0, .8f).fuse(70).look(SHARD),
             new Wpn("FLAME TOWER", "Bola de fuego que cae y levanta llamas por todo el suelo").mag(2, 40, 170).shot(1, 2, 6).phys(.2f, 0, 1).hit(8, 0, 1).look(FIREBALL).lob(14),
-            new Wpn("SEEKER FLAMER", "Lengua de fuego rápida que manejas como el dron: quema a quien toca; B la apaga").mag(1, 30, 240).shot(1, 0, 6.5f).hit(4, 0, .6f).fuse(180).look(SEEKER),
-            new Wpn("ACUA BENDER", "Cuerpo de agua rápido que manejas como el dron: empuja, moja y golpea; B lo suelta").mag(1, 30, 220).shot(1, 0, 6).hit(4, 0, 2.6f).fuse(200).look(AQUA),
+            new Wpn("SEEKER FLAMER", "Lengua de fuego rápida que manejas como el dron: al chocar revienta como el NAPALM; B la apaga").mag(1, 30, 240).shot(1, 0, 6.5f).boom(24, 12, 20, 2).fuse(180).look(SEEKER).split(fire, 32),
+            new Wpn("ACUA BENDER", "Cuerpo de agua rápido que manejas como el dron: al chocar revienta en gotas, golpea, empuja y moja").mag(1, 30, 220).shot(1, 0, 6).hit(16, 0, 3.4f).fuse(200).look(AQUA),
+            new Wpn("ICE BRICE", "Brisa helada que manejas como el dron: congela a quien toca y el agua; contra una pared levanta un muro de hielo").mag(1, 30, 240).shot(1, 0, 5.5f).hit(0, 0, 0).fuse(210).look(ICEB),
             new Wpn("ROCK PILAR", "Aparece una X que solo tú ves; muévela y con A levanta ahí un pilar de tierra que lanza a quien toca").mag(1, 30, 200).shot(1, 0, 6).hit(18, 0, 2.2f).fuse(360).look(XPILAR),
         };
         for (Wpn w : ALL) {
             switch (w.name) {
                 case "FLAME TOWER": case "SEEKER FLAMER": case "LAVA BUCKET": case "FIRE WHIP": case "BOUNCY FIREBALL": case "NAPALM": case "FLAMER": case "MINI NUKE": case "BIG NUKE": w.element = E_FIRE; break;
                 case "BOOBLE SEAL": case "ACUA BENDER": case "TSUNAMI": case "ACUA BLAST": case "POISON WATER": case "GEYSER": case "RAIN CLOUD": w.element = E_WATER; break;
-                case "FREEZEE FLOW": case "SNOWBALL": case "ICE SHOTTER": case "ICE SPIKES": case "ICE THROW": case "ICE WALL": w.element = E_ICE; break;
+                case "FREEZEE FLOW": case "ICE BRICE": case "SNOWBALL": case "ICE SHOTTER": case "ICE SPIKES": case "ICE THROW": case "ICE WALL": w.element = E_ICE; break;
                 case "GROUND BENDER": case "ROCK PILAR": case "SPIKEBALLS": case "GRASSHOPPER": case "EARTHQUAKE": case "SAND STORM": case "MUD BALL": case "BOULDER": w.element = E_EARTH; break;
                 case "FAN": case "TORNADO GUN": case "HURRICANE": case "GUST DASH": case "VACUUM": case "FEATHER BLADES": w.element = E_WIND; break;
                 case "ELECTRIC THUNDER": case "CRACKLER": case "ELECTRIC SPARK": case "THUNDERBOLT": case "ELECTRIC ARC": case "MAGNET": case "TESLA COIL": case "CHAIN LIGHTNING": w.element = E_ELEC; break;
@@ -231,6 +232,7 @@ public final class Wpn {
             if (w.name.equals("RIFLE")) w.sight = true;
             if (w.name.equals("SEEKER FLAMER")) { w.drone = true; w.seeker = true; }
             if (w.name.equals("ACUA BENDER")) { w.drone = true; w.aqua = true; }
+            if (w.name.equals("ICE BRICE")) { w.drone = true; w.breeze = true; }
             if (w.name.equals("ROCK PILAR")) { w.drone = true; w.cursor = true; w.light = false; }
         }
     }

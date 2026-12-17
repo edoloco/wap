@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 51;
+    public static final int RULES = 52;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -141,6 +141,7 @@ public final class World {
             Shot d = shots.get(i); if (!d.w.drone || d.w.cursor || d.dead) continue;
             for (int j = 0; j < shots.size(); j++) {
                 Shot o = shots.get(j); if (o == d || o.dead || o.wait > 0 || o.w.fan || o.w.cursor || o.iceT > 0 || o.owner == d.owner && (o.w == d.w.splinter || o.w.drone)) continue;
+                if (d.w.breeze && (o.w.poison || o.w.aqua || o.w.geyser)) continue; // la brisa helada congela el agua (ver iceWater), no se deshace en ella
                 if (touches(o, d.x, d.y)) {
                     if (o.w.drone) killDrone(o);
                     else if (!o.w.pillar && !o.w.hurricane && !o.w.tornado && !o.w.wave && !o.w.cloud && !o.w.poison && !o.w.hole && !o.w.geyser && !o.w.tesla && !o.w.sand && !o.w.vacuum && !o.w.iwall && !o.w.cube && !o.w.boomer) { if (o.w.radius > 0) o.explode(this); else o.dead = true; }
@@ -163,11 +164,11 @@ public final class World {
         if (o.w.hole) return dx * dx + dy * dy < 30 * 30;
         if (o.w.bubble) return dx * dx + dy * dy < (Shot.BUBBLE_R * .6f) * (Shot.BUBBLE_R * .6f);
         if (o.w.aqua) return dx * dx + dy * dy < 18 * 18;
-        if (o.w.seeker) return dx < 10 && Math.abs(dy) < 10;
+        if (o.w.seeker || o.w.breeze) return dx < 10 && Math.abs(dy) < 10;
         return dx < 7 && Math.abs(dy) < 7;
     }
     /** Destruye un dron (la lengua de fuego y el cuerpo de agua se deshacen; la X del ROCK PILAR no es un objeto: no se toca). */
-    public void killDrone(Shot d) { if (d.dead || d.w.cursor) return; if (d.w.seeker || d.w.aqua) d.fade(this); else d.explode(this); }
+    public void killDrone(Shot d) { if (d.dead || d.w.cursor) return; if (d.w.aqua || d.w.breeze) d.fade(this); else d.explode(this); }
     /** Golpe que no es un disparo (rayos, látigo, lazo, pilares...): si toca un dron, lo destruye. */
     public boolean hitDrone(float x, float y, float r, int by) {
         boolean any = false;
