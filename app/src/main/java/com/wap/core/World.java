@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 50;
+    public static final int RULES = 51;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -162,7 +162,8 @@ public final class World {
         if (o.w.sand) return dx < 34 && Math.abs(dy) < 26;
         if (o.w.hole) return dx * dx + dy * dy < 30 * 30;
         if (o.w.bubble) return dx * dx + dy * dy < (Shot.BUBBLE_R * .6f) * (Shot.BUBBLE_R * .6f);
-        if (o.w.seeker || o.w.aqua) return dx < 10 && Math.abs(dy) < 10;
+        if (o.w.aqua) return dx * dx + dy * dy < 18 * 18;
+        if (o.w.seeker) return dx < 10 && Math.abs(dy) < 10;
         return dx < 7 && Math.abs(dy) < 7;
     }
     /** Destruye un dron (la lengua de fuego y el cuerpo de agua se deshacen; la X del ROCK PILAR no es un objeto: no se toca). */

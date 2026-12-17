@@ -579,7 +579,8 @@ public final class Shot {
         for (int i = 0; i < n; i++) {
             x += vx / n; y += vy / n;
             if (g.t.solid((int) x, (int) y)) { x -= vx / n; y -= vy / n; if (w.seeker) g.igniteWood(x + c * 4, y + sn * 4, 8); g.hitProp(x + c * 3, y + sn * 3, w.dmg * 3, vx, vy); fade(g); return; }
-            for (Robot r : g.robots) if (r.alive() && r.id != owner && hitCd[r.id] == 0 && Math.abs(r.px - x) < Robot.HW + 6 && y > r.py - r.h - 6 && y < r.py + 6) {
+            float pad = w.aqua ? 16 : 6; // el cuerpo de agua es más grande
+            for (Robot r : g.robots) if (r.alive() && r.id != owner && hitCd[r.id] == 0 && Math.abs(r.px - x) < Robot.HW + pad && y > r.py - r.h - pad && y < r.py + pad) {
                 hitCd[r.id] = TONGUE_HIT;
                 if (w.seeker) { r.damage(g, w.dmg, c * w.knock, -.6f, owner, x, y); g.burnChance(r, owner, .35f); g.fx(Fx.FIRE, x, y, 0, owner); }
                 else { r.douse(g); r.soak(g); r.damage(g, w.dmg, c * w.knock, sn * w.knock - 1.2f, owner, x, y); g.fx(Fx.JET, x, y, 0, owner).b = (int) (StrictMath.toDegrees(ang)); }

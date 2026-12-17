@@ -19,7 +19,7 @@ public final class App {
     static final int RED = 0xFFE8323C, INK = RobotArt.INK, WHITE = 0xFFFFFFFF, MUTE = 0xFF9AA6D6, LINE = 0xFFCBD2DC;
     /** Paleta de la interfaz en pixel art. */
     static final int NAVY = 0xFF1B1F4A, BLUE = 0xFF2E4BA8, SKY = 0xFF5FA8FF, GOLD = 0xFFFFC83D, CREAM = 0xFFFFF4D6, MINT = 0xFF3DDC97, PINK = 0xFFFF6FA0, DEEP = 0xFF101330, PURPLE = 0xFF8214FF;
-    float uiScale = 1;
+    public float uiScale = 1;
     static final String[] LEVELS = {"FÁCIL", "NORMAL", "DIFÍCIL"}; static final float[] SKILL = {.45f, .9f, 1.6f};
     static final int[] LIVES = {3, 5, 10, 15, 30}; static final int LIVES_MAX = 999; // LIVES: opciones de antes (para leer lo guardado)
     static final String[] DEF = {"GRENADE", "BAZOOKA", "PLASMA CANNON", "PLASMA GUN"};
@@ -84,6 +84,7 @@ public final class App {
         pet = new Pet(this);
         for (int i = 0; i < SLOTS; i++) { slots[i] = Wpn.index(st.get(key(i), DEF[i])); }
         try { myColor = 0xFF000000 | Integer.parseInt(st.get("traje", "5E5650"), 16); } catch (Exception e) { }
+        try { armsSort = Math.max(0, Math.min(2, Integer.parseInt(st.get("ordenarmas", "0")))); } catch (Exception e) { }
         try { hpMax = Math.max(HP_MIN, Math.min(HP_TOP, Integer.parseInt(st.get("vidamax", "100")))); } catch (Exception e) { }
         pad.load(st.get("mando", ""));
         String dv = st.get("dev", ""); devMode = dv.startsWith("1"); if (dv.length() >= 5) { devGod = dv.charAt(1) == '1'; devStill = dv.charAt(2) == '1'; devAmmo = dv.charAt(3) == '1'; devDmg = dv.charAt(4) == '1'; }
@@ -545,7 +546,7 @@ public final class App {
                 if (w.finished && ++overT > 110) { if (testing == null && !testingBase) petMsg = pet.reward(w.winnerTeam == w.robots[me].team); go(OVER); } // la mascota gana piezas peleando
             }
         } else if (screen == PET) pet.tick(keys, press);
-        else if (screen == ARMS) navArms(press);
+        else if (screen == ARMS) { navArms(press); rollTick(); }
         else if (screen == DEV) { if ((press & Input.B) != 0) back(); }
         else if (screen == PAINT) navPaint(press, keys);
         else if (screen == EDIT) editor.tick(keys, press);
@@ -662,8 +663,11 @@ public final class App {
     }
     /** Arrastre sobre las barras de color. */
     /** Dedo que toca, se mueve o se levanta (el editor dibuja con esto). */
-    public void down(float x, float y) { if (screen == PET) pet.down(x / uiScale, y / uiScale); }
+    public void down(float x, float y) { holdDown = true; holdX = x / uiScale; holdY = y / uiScale; if (screen == PET) pet.down(x / uiScale, y / uiScale); }
+    /** Dedo apretado en la pantalla y dónde (para los botones que se mantienen, como ALEATORIO). */
+    boolean holdDown; float holdX, holdY;
     public void up() {
+        holdDown = false;
         if (screen == PET) pet.up();
         if (!swOn) return; swOn = false;
         float dx = (swX - swX0) / uiScale;
@@ -771,7 +775,7 @@ public final class App {
     int armsCols() { float a = W - (12 * u + 200 * u + 8 * u) - 12 * u; return Math.max(3, Math.min(5, (int) (a / 54))); }
     int armsRows() { return Math.max(3, (int) ((H - 6 * u - 30) / 20)); } // tarjetas más altas: caben dos renglones
     void navArms(int p) {
-        int[] L = Wpn.enabled(); int n = L.length, q = 0; for (int k = 0; k < n; k++) if (L[k] == cur) q = k;
+        int[] L = armsList(); int n = L.length, q = 0; for (int k = 0; k < n; k++) if (L[k] == cur) q = k;
         if ((p & Input.RIGHT) != 0) q = (q + 1) % n;
         if ((p & Input.LEFT) != 0) q = (q + n - 1) % n;
         int cols = armsCols();
@@ -1037,6 +1041,22 @@ public final class App {
         box(g, x + sw + gap, y, mw, rh, DEEP, NAVY, DEEP); txt(g, label, x + wd / 2, y + rh / 2 + 4 * u, fit(label, 12 * u, mw - 8 * u), normal ? CREAM : GOLD, 0); btn(x + sw + gap, y, mw, rh, () -> { reset.run(); save(); });
         box(g, x + wd - sw, y, sw, rh, BLUE, SKY, NAVY); txtS(g, "+", x + wd - sw / 2, y + rh / 2 + 5 * u, 16 * u, CREAM, 0); btn(x + wd - sw, y, sw, rh, () -> { plus.run(); save(); });
     }
+    /** ALEATORIO mantenido: sigue sorteando las armas hasta que se suelta (dedo o botón A del mando). */
+    public boolean rolling; public float[] rollBox; int rollT;
+    void rollTick() {
+        if (!rolling) return;
+        boolean held = holdDown && rollBox != null && holdX >= rollBox[0] && holdX <= rollBox[2] && holdY >= rollBox[1] && holdY <= rollBox[3] || padSeen && (keys & Input.A) != 0;
+        if (!held) { rolling = false; au.play(Audio.PICK); return; }
+        if (++rollT % 5 == 0) { randomArms(); au.play(Audio.MENU); }
+    }
+    /** Orden de la lista de armas: 0 el de siempre, 1 de la A a la Z, 2 por elemento (y dentro, de la A a la Z). */
+    public int armsSort; static final String[] SORT_NAMES = {"ORIGINAL", "A-Z", "ELEMENTO"};
+    public int[] armsList() {
+        int[] L = Wpn.enabled(); if (armsSort == 0) return L;
+        Integer[] o = new Integer[L.length]; for (int i = 0; i < L.length; i++) o[i] = L[i];
+        java.util.Arrays.sort(o, (x, y) -> { Wpn a = Wpn.ALL[x], b = Wpn.ALL[y]; if (armsSort == 2 && a.element != b.element) return a.element - b.element; return a.label.compareTo(b.label); });
+        for (int i = 0; i < L.length; i++) L[i] = o[i]; return L;
+    }
     /** Cuatro armas distintas al azar entre las habilitadas. */
     public void randomArms() {
         int[] L = Wpn.enabled(); java.util.List<Integer> pool = new ArrayList<>(); for (int i : L) pool.add(i); java.util.Collections.shuffle(pool, shakeRnd);
@@ -1056,8 +1076,11 @@ public final class App {
         }
         float bx = m, by = H - 48 * u;
         { float rh2 = Math.min(30 * u, by - y - 4 * u); if (rh2 > 14 * u) { // debajo de las armas elegidas: elegirlas al azar
-            box(g, m, y, cw, rh2, PURPLE, 0xFFB46BFF, 0xFF4A00A8); txtS(g, "ALEATORIO", m + cw / 2, y + rh2 / 2 + 5 * u, Math.min(14 * u, rh2 * .5f), CREAM, 0);
-            btn(m, y, cw, rh2, this::randomArms); } }
+            boolean rl = rolling; box(g, m, y, cw, rh2, rl ? 0xFFB46BFF : PURPLE, rl ? CREAM : 0xFFB46BFF, 0xFF4A00A8); txtS(g, rl ? "SORTEANDO..." : "ALEATORIO", m + cw / 2, y + rh2 / 2 + 5 * u, Math.min(14 * u, rh2 * .5f), CREAM, 0);
+            rollBox = new float[]{m, y, m + cw, y + rh2}; btn(m, y, cw, rh2, () -> { randomArms(); rolling = true; rollT = 0; }); y += rh2 + 4 * u; }
+          float rh3 = Math.min(24 * u, by - y - 4 * u); if (rh3 > 12 * u) { // cómo se ordena la lista de armas
+            String t = "ORDEN: " + SORT_NAMES[armsSort]; box(g, m, y, cw, rh3, BLUE, SKY, NAVY); txtS(g, t, m + cw / 2, y + rh3 / 2 + 4 * u, Math.min(fit(t, 12 * u, cw - 8 * u), rh3 * .5f), CREAM, 0);
+            btn(m, y, cw, rh3, () -> { armsSort = (armsSort + 1) % 3; st.put("ordenarmas", "" + armsSort); armsPage = 0; }); } }
         box(g, bx, by, cw, 38 * u, MINT, 0xFF9CF5C9, 0xFF1F8A5B); txtS(g, "LISTO", bx + cw / 2, by + 24 * u, 16 * u, CREAM, 0);
         if (armsFor >= 0) { // rival: puede volver a armas al azar
             float hw = cw / 2 - 2 * u; box(g, bx, by, hw, 38 * u, MINT, 0xFF9CF5C9, 0xFF1F8A5B); txtS(g, "LISTO", bx + hw / 2, by + 24 * u, 12 * u, CREAM, 0);
@@ -1066,7 +1089,7 @@ public final class App {
             btn(bx + hw + 4 * u, by, hw, 38 * u, () -> { rRandom[armsFor] = true; saveRivals(); go(RIVALS); });
         } else btn(bx, by, cw, 38 * u, () -> { save(); go(TITLE); });
         // lista de armas en letra chica, por páginas: cabe todo sin encimarse
-        float gx = m + cw + 8 * u, gy = 6 * u, areaW = W - gx - m, areaH = H - gy - 30; int[] L = Wpn.enabled(); int n = L.length;
+        float gx = m + cw + 8 * u, gy = 6 * u, areaW = W - gx - m, areaH = H - gy - 30; int[] L = armsList(); int n = L.length;
         if (Wpn.ALL[cur].off) cur = L[0];
         int cols = armsCols(), rowsPP = armsRows(); float gw = areaW / cols, gh = Math.max(13, areaH / rowsPP);
         int per = cols * rowsPP, pages = Math.max(1, (n + per - 1) / per), q0 = 0; for (int k = 0; k < n; k++) if (L[k] == cur) q0 = k;
