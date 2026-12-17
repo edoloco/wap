@@ -219,6 +219,7 @@ public final class Robot {
             else if (w.rain) { Shot sh = g.spawn(w, id, mx, my - 4, facing * (.8f + i * .42f + g.rng.r(0, .3f)), -g.rng.r(9.5f, 11)); if (sh != null) sh.wait = i * w.stagger; } // lluvia: suben y caen en arco, cada uno más lejos
             else { Shot sh = g.spawn(w, id, mx, my, dx * v + (w.grav > .1f ? vx * .4f : 0), dy * v); if (sh != null) sh.wait = i * w.stagger; }
         }
+        if (w.element == Wpn.E_FIRE && (!w.whip || fireT == 0) && (fireT == 0 || g.tick % 10 == 0)) g.evaporate(mx, my, id); // fuego activado dentro del agua: la evapora
         if (!(w.lasso || w.whip) || fireT == 0) g.fx(Fx.FLASH, mx, my, deg * facing, id).b = Wpn.index(w.name); // el rayo continuo avisa solo al empezar
         vx -= facing * w.recoil; fireT = 22; fireSlot = slot;
         if (!w.infinite && g.ammoId != id && g.ammoId != World.EVERYONE) ammo[slot]--; delay[slot] = w.delay; // ammoId: balas infinitas del modo desarrollador

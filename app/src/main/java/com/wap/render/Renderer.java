@@ -493,6 +493,7 @@ public final class Renderer {
     final RobotArt.View spare = new RobotArt.View();
     RobotArt.View view(int who) { return who >= 0 && who < views.length && views[who] != null ? views[who] : spare; }
     public void drawWorld(Gfx g, World w, int who) {
+        whoNow = who;
         if (T != w.t) { boolean grew = T.TW * T.TH != w.t.TW * w.t.TH; size(w.t); if (grew) { for (int i = 0; i < w.t.dirty.length; i++) w.t.dirty[i] = true; bgNew = true; } }
         zoom = g.h() / 280f * zoomMul; vw = g.w() / zoom; vh = g.h() / zoom;
         if (freeCam) { // editor: se puede llevar cualquier borde o esquina del mapa hasta el centro de la pantalla
@@ -557,6 +558,8 @@ public final class Renderer {
             if (o.frozenT > 0) iceCube(g, o); // congelado: dentro de un cubo de hielo
             if (o.snowT > 0) snowPile(g, o); // atascado en nieve
         }
+        for (Robot o : w.robots) if (o.alive() && o.finalT == 0) laserSight(g, w, o); // RIFLE: mira láser roja
+        for (Shot s : w.shots) if (s.w.cursor && !s.dead && s.owner == whoNow) xCursor(g, w, s); // ROCK PILAR: la X solo la ve quien la maneja
         for (Shot s : w.shots) if (s.w.bubble && !s.dead) { boolean sk = s.sucked != null; if (sk) { float k = Math.max(.05f, s.suckR / s.suckR0); g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); } bubble(g, s, w); if (sk) g.restore(); } // las burbujas van delante de quien atrapan
         for (Robot o : w.robots) if (o.caged != null && o.alive()) cage(g, o, w.tick); // ROBOT TRAP: esfera de energía alrededor del atrapado
         for (Shot s : w.shots) if (s.w.poison && !s.dead && s.iceT == 0) { boolean sk = s.sucked != null; if (sk) { float k = Math.max(.05f, s.suckR / s.suckR0); g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); } poisonBlob(g, s); if (sk) g.restore(); } // POISON WATER: delante de quien está adentro
@@ -752,7 +755,7 @@ public final class Renderer {
             }
         }
     }
-    World world;
+    World world; int whoNow = -1;
     static int alpha(int c, float k) { return (int) (Math.max(0, Math.min(1, k)) * (c >>> 24)) << 24 | c & 0xFFFFFF; }
     /** Explosión de luz: fogonazo blanco, bola de fuego, núcleo amarillo y onda roja que se abre. */
     void boom(Gfx g, float[] b) {
@@ -848,6 +851,8 @@ public final class Renderer {
             case Wpn.SPARK: { int e = s.w.element; g.glow(s.x, s.y, e == Wpn.E_ELEC ? 7 : 5, e == Wpn.E_PLASMA ? 0xEEA64CFF : e == Wpn.E_ELEC ? 0xEEFFE040 : 0xEEFF9A2A); g.circle(s.x, s.y, 1.2f, e == Wpn.E_PLASMA ? 0xFFF0DDFF : 0xFFFFF0C0, 0, 0); break; }
             case Wpn.DIRT: g.glow(s.x, s.y, 12, 0xEEB98CFF); g.glow(s.x, s.y, 5, 0xFFFFFFFF); break;
             case Wpn.MINE: if (s.age / 12 % 2 == 0) g.glow(s.x, s.y - 1, 6, 0xEEFF2A2A); break;
+            case Wpn.SEEKER: { g.glow(s.x, s.y, 16 + s.age % 3, 0xBBFF7A1A); if (s.trail != null) for (int i = 2; i < s.trailN; i += 3) g.glow(s.trail[2 * i], s.trail[2 * i + 1], 10 - i * .5f, alpha(0xFFFF4A10, .6f - i * .035f)); break; }
+            case Wpn.AQUA: g.glow(s.x, s.y, 14, 0x403FA8FF); break;
             case Wpn.DRONE: { g.glow(s.x, s.y, 12, 0x30FFFFFF); boolean low = s.life > 0 && s.life < 120; if (s.age / (low ? 4 : 10) % 2 == 0) g.glow(s.x, s.y - 4, 5, low ? 0xEEFF3A3A : 0xEE6AFF6A); break; } // luz: verde; roja y rápida si se acaba la batería
             case Wpn.MISSILE: { float n = Math.max(1, sp); g.glow(s.x - s.vx / n * 4, s.y - s.vy / n * 4, 4 + (s.age % 2), 0xEEFF8A2A); break; }
             case Wpn.GRENADE: if (s.age % 8 < 4) g.glow(s.x, s.y - 4, 3, 0xCCFFB02A); break;
@@ -881,6 +886,7 @@ public final class Renderer {
      *  y el borde solo donde la roca toca el aire: los pilares que se montan uno sobre otro se ven como una sola pieza. */
     static final int[] EARTH_TONES = {0xFFAEADA8, 0xFF94959A, 0xFF7C7D84, 0xFF65666E};
     void pillar(Gfx g, World w, World.Pillar p) {
+        int[] TONES = p.color == 0 ? EARTH_TONES : pillarTones(p.color);
         int top = p.top(), seed = p.kind * 131 + p.x; float sh = p.life < 60 && (p.life / 4) % 2 == 0 ? 1 : 0; // tiembla antes de deshacerse
         float ox = p.x + sh;
         for (int r = 0; r < p.h; r++) {
@@ -888,7 +894,7 @@ public final class Renderer {
             while (c < p.w) {
                 if (!p.m[r * p.w + c]) { c++; continue; }
                 int tone = face(p.x + c, y), c0 = c; while (c < p.w && p.m[r * p.w + c] && face(p.x + c, y) == tone) c++;
-                g.rect(ox + c0, y, c - c0, 1.6f, EARTH_TONES[tone]); // 1.6: sin rayas entre filas
+                g.rect(ox + c0, y, c - c0, 1.6f, TONES[tone]); // 1.6: sin rayas entre filas
             }
         }
         for (int r = 0; r < p.h; r++) for (int c = 0; c < p.w; c++) { // borde: solo donde la roca (de cualquier pilar) toca el aire
@@ -900,7 +906,51 @@ public final class Renderer {
             int r1 = r0 + 6 + (int) (8 * World.Pillar.jag(seed, 990 + k)), c1 = c0 + (World.Pillar.jag(seed, 970 + k) > .5f ? 4 : -4);
             if (r0 >= 0 && r1 < p.h && c1 >= 0 && c1 < p.w && p.m[r0 * p.w + c0] && p.m[r1 * p.w + c1]) g.line(ox + c0, top + r0, ox + c1, top + r1, 0x99404148, 1);
         }
-        if (p.h < p.maxH) for (int i = 0; i < 4; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(ox - 5 + a * (p.w + 10), p.base - 2 - (p.h + i * 5) % 9, 3, 3, EARTH_TONES[i % 4]); } // piedritas que saltan al subir
+        if (p.h < p.maxH) for (int i = 0; i < 4; i++) { float a = (p.h * 7 + i * 41 + seed) % 100 / 100f; g.rect(ox - 5 + a * (p.w + 10), p.base - 2 - (p.h + i * 5) % 9, 3, 3, TONES[i % 4]); } // piedritas que saltan al subir
+    }
+    /** ROCK PILAR: cuatro tonos del color de la plataforma de donde salió (de más claro a más oscuro). */
+    static int[] pillarTones(int c) { int[] t = new int[4]; float[] f = {1.15f, 1f, .84f, .68f}; for (int i = 0; i < 4; i++) t[i] = shade(c, f[i]); return t; }
+    static int shade(int c, float f) { int r = Math.min(255, (int) ((c >> 16 & 255) * f)), gg = Math.min(255, (int) ((c >> 8 & 255) * f)), b = Math.min(255, (int) ((c & 255) * f)); return 0xFF000000 | r << 16 | gg << 8 | b; }
+    /** RIFLE: línea roja (como en Liero) desde la mano hacia la mira, hasta el terreno o un personaje. Se ve si el RIFLE es el arma que está usando o si apunta con X. */
+    void laserSight(Gfx g, World w, Robot o) {
+        if (o.piloting() || o.frozenT > 0 || o.bubble != null) return;
+        int slot = -1; Wpn cur = o.loadout[Math.max(0, Math.min(Robot.SLOTS - 1, o.lastSlot))];
+        if (cur != null && cur.sight) slot = o.lastSlot; else if (o.aiming) for (int i = 0; i < Robot.SLOTS; i++) if (o.loadout[i] != null && o.loadout[i].sight) { slot = i; break; }
+        if (slot < 0 || o.reload[slot] > 0) return;
+        float a = (float) Math.toRadians(-o.aim - o.loadout[slot].angle), dx = (float) Math.cos(a) * o.facing, dy = (float) Math.sin(a);
+        float x0 = o.px + o.facing * 14, y0 = o.py - (o.h != Robot.STAND_H ? 13 : 32), x = x0, y = y0; boolean hit = false;
+        for (int i = 0; i < 260 && !hit; i++) { x += dx * 3; y += dy * 3; if (w.t.solid((int) x, (int) y)) break; for (Robot e : w.robots) if (e != o && e.alive() && e.hits(x, y)) { hit = true; break; } }
+        int c = hit ? 0xFFFF2020 : 0xFFE0102A; float k = .5f + .15f * (float) Math.sin(w.tick * .3f);
+        g.line(x0, y0, x, y, alpha(c, k * .45f), 2.2f); g.line(x0, y0, x, y, alpha(c, k + .2f), .8f);
+        g.circle(x, y, hit ? 2.4f : 1.6f, alpha(0xFFFF4040, .95f), 0, 0); g.glow(x, y, hit ? 9 : 5, alpha(0xFFFF2020, .8f));
+    }
+    /** ROCK PILAR: la X que maneja su dueño, con una línea punteada hasta el suelo donde saldrá el pilar. */
+    void xCursor(Gfx g, World w, Shot s) {
+        int gx = (int) s.x, gy = (int) s.y, n = 0; boolean in = w.t.solid(gx, gy);
+        if (in) { while (n < 300 && w.t.solid(gx, gy - 1)) { gy--; n++; } } else while (n < 400 && !w.t.solid(gx, gy + 1)) { gy++; n++; }
+        boolean ok = in || n < 400; float k = s.age / 6 % 2 == 0 ? 1 : .75f;
+        if (ok && !in) for (int y = (int) s.y + 10; y < gy - 2; y += 6) g.rect(s.x - .6f, y, 1.2f, 3, alpha(0xFFFFFFFF, .55f));
+        if (ok) { g.poly(ellipse(gx, gy, World.XPILAR_W / 2f, 3), alpha(0xFFFF4A2A, .45f * k), alpha(0xFFFFFFFF, .7f), .8f); }
+        float r = 8;
+        g.line(s.x - r, s.y - r, s.x + r, s.y + r, 0xFF1A1A1A, 4.2f); g.line(s.x - r, s.y + r, s.x + r, s.y - r, 0xFF1A1A1A, 4.2f);
+        int c = ok ? 0xFFFF4A2A : 0xFF9A9A9A; g.line(s.x - r, s.y - r, s.x + r, s.y + r, alpha(c, k), 2.4f); g.line(s.x - r, s.y + r, s.x + r, s.y - r, alpha(c, k), 2.4f);
+    }
+    /** SEEKER FLAMER: lengua de fuego: la cabeza blanca-amarilla y la cola roja que se afina, siguiendo su recorrido. */
+    void seekerTongue(Gfx g, Shot s) {
+        int n = s.trail == null ? 0 : s.trailN; float fl = (float) Math.sin(s.age * .9f) * .8f;
+        for (int i = n - 1; i >= 1; i--) { float k = i / (float) Shot.TRAIL, x = s.trail[2 * i], y = s.trail[2 * i + 1] - k * 6, rr = 6.5f * (1 - k) + 1.2f;
+            g.circle(x, y, rr + 1.4f, alpha(0xFFB81E0A, .9f - k * .5f), 0, 0); g.circle(x, y, rr, mix(0xFFFF9A1A, 0xFFE0300E, k), 0, 0); }
+        g.circle(s.x, s.y, 8 + fl, 0xFFE8400E, 0, 0); g.circle(s.x, s.y, 6 + fl * .5f, 0xFFFF9A1A, 0, 0); g.circle(s.x + (float) Math.cos(s.ang) * 1.5f, s.y + (float) Math.sin(s.ang) * 1.5f, 3.6f, 0xFFFFE27A, 0, 0); g.circle(s.x, s.y, 1.8f, 0xFFFFFFFF, 0, 0);
+    }
+    /** ACUA BENDER: cuerpo de agua azul con brillos y espuma; la cola se va deshaciendo en gotas. */
+    void aquaBody(Gfx g, Shot s) {
+        int n = s.trail == null ? 0 : s.trailN;
+        for (int i = n - 1; i >= 1; i--) { float k = i / (float) Shot.TRAIL, x = s.trail[2 * i], y = s.trail[2 * i + 1] + k * 4, rr = 9 * (1 - k) + 1.5f;
+            g.circle(x, y, rr, alpha(0xFF1E6FD8, .95f - k * .6f), 0, 0); if (i % 3 == 0) g.circle(x - rr * .3f, y - rr * .4f, rr * .35f, alpha(0xFF8FD8FF, .8f - k * .5f), 0, 0);
+            if (i % 4 == 1) g.circle(x + (float) Math.sin(i + s.age * .3f) * rr, y + rr * .6f, 1.2f, alpha(0xFFFFFFFF, .8f - k * .6f), 0, 0); }
+        float wob = (float) Math.sin(s.age * .4f) * 1.2f;
+        g.poly(ellipse(s.x, s.y, 11 + wob, 10 - wob), 0xFF2A82EA, 0xFF0E3F8A, 1.2f); g.poly(ellipse(s.x - 3, s.y - 3, 5, 3.4f), 0xFF8FD8FF, 0, 0); g.circle(s.x - 4.5f, s.y - 4, 1.6f, 0xFFFFFFFF, 0, 0);
+        for (int i = 0; i < 4; i++) { float an = s.age * .25f + i * 1.57f; g.circle(s.x + (float) Math.cos(an) * 10, s.y + (float) Math.sin(an) * 9, 1.4f, 0xEEFFFFFF, 0, 0); } // espuma que gira
     }
     static boolean rock(World w, int x, int y) { for (World.Pillar q : w.pillars) if (q.wait == 0 && q.at(x, y)) return true; return false; }
     /** Cara de la roca en el punto del mundo (x, y): bandas diagonales, cada una con su matiz de gris. */
@@ -1163,6 +1213,9 @@ public final class Renderer {
                 g.circle(s.x, cy, 1.8f, trapLight(s), 0, 0); break; }
             case Wpn.GLOVE: glove(g, s.x, s.y, s.vx > 0 ? 1 : -1, RobotArt.COLOR[s.owner]); break;
             case Wpn.DRONE: drone(g, s); break;
+            case Wpn.SEEKER: seekerTongue(g, s); break;
+            case Wpn.AQUA: aquaBody(g, s); break;
+            case Wpn.XPILAR: break; // la X se dibuja aparte (solo para su dueño)
             case Wpn.MISSILE: g.save(); g.translate(s.x, s.y); g.rotate(a); g.poly(new float[]{-3.5f,-1, 1.5f,-1, 3.5f,0, 1.5f,1, -3.5f,1}, 0xFFD8D8E0, 0x99000000, .5f); g.restore(); break;
             case Wpn.PILLAR: break; // lengua de fuego: va en la pasada de luces (como el napalm)
             case Wpn.ICE: { float k = s.life > 0 && w.fuse > 0 ? s.life / (float) w.fuse : 1; g.circle(s.x, s.y, 1.2f + (1 - k) * 2.2f, alpha(0xFFE6F6FF, .9f * Math.min(1, k * 2)), 0, 0); break; }
@@ -1198,11 +1251,12 @@ public final class Renderer {
                 else { float k = Math.min(1, s.hops / 6f) * Math.min(1, (Shot.GEY_SPOUT - s.hops) / 8f), H = Shot.GEY_H * k; // columna de pixel art (dibujo de Eduardo): cuadros celestes, azul lavanda y blancos
                     if (H >= 4) geyserWater(g, s, H); } // chorro de agua trenzado (estilo PROTON RAY), azul y con espuma
                 break; }
-            case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube gris con lluvia
-                for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(0xFF7FC4F0, .8f * k), 1.2f); }
+            case Wpn.CLOUD: { float k = Math.min(1, Math.min(s.age / 15f, (Shot.CLOUD_LIFE - s.age) / 20f)); // nube verde con lluvia ácida
+                for (int i = 0; i < 32; i++) { float t = ((s.age * 7 + i * 37) % 100) / 100f; float rx = s.x - Shot.CLOUD_W + ((i * 29) % (int) (Shot.CLOUD_W * 2)); g.line(rx, s.y + 8 + t * 180, rx - 1.5f, s.y + 16 + t * 180, alpha(i % 3 == 0 ? 0xFFD8FF6A : 0xFF7EE04A, .85f * k), 1.2f); }
                 int[] cx = {-22, -8, 8, 22, 0}, cy = {2, -6, -6, 2, -12}, cr = {12, 15, 15, 12, 11};
-                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i], s.y + cy[i], cr[i] * k, alpha(0xFF6E7884, k), 0, 0);
-                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i] - 2, s.y + cy[i] - 3, cr[i] * .7f * k, alpha(0xFF98A2AE, k), 0, 0); break; }
+                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i], s.y + cy[i], cr[i] * k, alpha(0xFF3E6E2C, k), 0, 0);
+                for (int i = 0; i < 5; i++) g.circle(s.x + cx[i] - 2, s.y + cy[i] - 3, cr[i] * .7f * k, alpha(0xFF6FB048, k), 0, 0);
+                for (int i = 0; i < 3; i++) { float t = ((s.age + i * 11) % 30) / 30f; g.circle(s.x - 14 + i * 14, s.y - 4 - t * 6, 2.2f * (1 - t) * k, alpha(0xFFC8FF7A, (1 - t) * k), 0, 0); } break; } // burbujas de ácido
             case Wpn.MUD: { g.circle(s.x, s.y, 5.5f, 0xFF6B4A2A, INK, 1); g.circle(s.x - 2, s.y - 2, 2, 0xFF8E6A44, 0, 0); break; }
             case Wpn.BOULDER: { float R = Shot.BOULDER_R; g.save(); g.translate(s.x, s.y); g.rotate(s.spin); // peñasco que rueda
                 float[] p = new float[20]; for (int i = 0; i < 10; i++) { float ra = i * .628f, k = .86f + .14f * ((i * 7 % 5) / 5f); p[2 * i] = (float) Math.cos(ra) * R * k; p[2 * i + 1] = (float) Math.sin(ra) * R * k; }

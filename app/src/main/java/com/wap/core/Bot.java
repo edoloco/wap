@@ -59,6 +59,12 @@ public final class Bot {
     }
     /** Maneja el dron: gira hacia el enemigo esquivando paredes cercanas, dispara misiles si lo tiene enfrente y lo explota al llegar. */
     private int pilot(World g, Shot d, Robot e) {
+        if (d.w.cursor) { // ROCK PILAR: lleva la X bajo el rival y levanta el pilar
+            float tx = e.px - d.x, ty = e.py - 10 - d.y; int out = 0;
+            if (tx > 4) out |= Input.RIGHT; if (tx < -4) out |= Input.LEFT; if (ty > 4) out |= Input.DOWN; if (ty < -4) out |= Input.UP;
+            if (Math.abs(tx) < 10 && Math.abs(ty) < 24 && (d.ctl & Input.A) == 0 && r.f() < .3f + skill * .4f) out |= Input.A;
+            return out;
+        }
         float tx = e.px - d.x, ty = e.py - 26 - d.y, dist = (float) StrictMath.hypot(tx, ty);
         float want = (float) StrictMath.atan2(ty, tx);
         // si adelante hay pared, prueba girar a un lado
@@ -68,6 +74,7 @@ public final class Bot {
         if (dx > 0) out |= Input.RIGHT; if (dx < 0) out |= Input.LEFT; if (dy > 0) out |= Input.DOWN; if (dy < 0) out |= Input.UP;
         float off = want - d.ang; while (off > 3.14159265f) off -= 6.2831853f; while (off < -3.14159265f) off += 6.2831853f;
         if (Math.abs(off) < .25f && dist < 320 && clear(g, d.x, d.y, e.px, e.py - 26) && r.f() < .5f + skill * .4f) out |= Input.A;
+        if (d.w.seeker || d.w.aqua) return out & ~Input.A; // la lengua y el cuerpo de agua: solo apuntarle
         if (dist < 22 || d.life > 0 && d.life < 20) out |= Input.B;
         return out;
     }

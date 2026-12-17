@@ -9,16 +9,26 @@ public final class Shot {
     /** FLAME TOWER: distancia entre llamas. BOOBLE SEAL: radio con alguien adentro, golpes para romperla, daño cada cuántos cuadros. */
     public static final float TOWER_GAP = 24, BUBBLE_R = 32; public static final int BUBBLE_HITS = 7, BUBBLE_TICK = 20;
     /** BOOBLE SEAL: a quién tiene atrapado (-1 nadie). */
-    /** PLASMA BOOMERANG: fase 0 sale en línea recta girando, 1 da una vuelta (círculo) arriba, 2 vuelve a quien lo lanzó. No le hace daño a él.
-     *  Pega una vez por fase a cada uno. */
+    /** PLASMA BOOMERANG: vuela como un bumerán: sale hacia la mira girando, se curva hacia arriba (fase 0 de ida, 1 de vuelta por el otro lado de la curva)
+     *  y al final busca a quien lo lanzó (fase 2). Si choca con una pared se devuelve. No le hace daño a él. Pega una vez por fase a cada uno. */
     public int bPhase, bHits; public float bcx, bcy, bx0, spin; public final java.util.ArrayList<Object> bFoes = new java.util.ArrayList<>();
-    public static final float BOOM_OUT = 190, BOOM_R = 50, BOOM_V = 7; public static final int BOOM_MAX = 420;
+    /** Largo de la curva (adelante), ancho (hacia arriba) y velocidad. */
+    public static final float BOOM_OUT = 210, BOOM_R = 80, BOOM_V = 7; public static final int BOOM_MAX = 420;
+    float bux, buy, bth; // dirección de lanzamiento y avance por la curva (0 a pi)
     void boomerMove(World g) {
-        if (age == 1) { bx0 = x; ang = vx >= 0 ? 1 : -1; } int dir = ang < 0 ? -1 : 1; spin += .5f; // ang guarda hacia dónde se lanzó
+        if (age == 1) { float n = Math.max(.01f, (float) StrictMath.hypot(vx, vy)); bux = vx / n; buy = vy / n; bcx = x; bcy = y; bth = 0; ang = bux >= 0 ? 1 : -1; }
+        int dir = ang < 0 ? -1 : 1; spin += .5f * dir;
         float ox = x, oy = y;
-        if (bPhase == 0) { x += dir * BOOM_V; if (g.t.solid((int) (x + dir * 4), (int) y) || Math.abs(x - bx0) >= BOOM_OUT) { bPhase = 1; bcx = x; bcy = y - BOOM_R; bHits = 0; bFoes.clear(); vy = 0; hops = 0; } }
-        else if (bPhase == 1) { hops++; float a = hops * BOOM_V / BOOM_R; x = bcx + dir * BOOM_R * (float) StrictMath.sin(a); y = bcy + BOOM_R * (float) StrictMath.cos(a); if (a >= 6.2832f) { bPhase = 2; bHits = 0; bFoes.clear(); } }
-        else {
+        if (bPhase < 2) {
+            float px = dir > 0 ? buy : -buy, py = dir > 0 ? -bux : bux; // perpendicular hacia arriba (girada hacia el lado de la curva)
+            if (py > 0) { px = -px; py = -py; }
+            float A = BOOM_OUT, B = BOOM_R, sp = (float) StrictMath.hypot(A * StrictMath.cos(bth), B * .5f * StrictMath.sin(bth));
+            bth += BOOM_V / Math.max(30, sp);
+            float al = A * (float) StrictMath.sin(Math.min(bth, (float) Math.PI)), pe = B * .5f * (1 - (float) StrictMath.cos(Math.min(bth, (float) Math.PI)));
+            x = bcx + bux * al + px * pe; y = bcy + buy * al + py * pe;
+            if (bPhase == 0 && bth >= Math.PI / 2) { bPhase = 1; bHits = 0; bFoes.clear(); }
+            if (bth >= Math.PI || g.t.solid((int) x, (int) y)) { if (g.t.solid((int) x, (int) y)) { x = ox; y = oy; g.fx(Fx.TRAP, x, y, 1, owner); } bPhase = 2; bHits = 0; bFoes.clear(); }
+        } else {
             Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null;
             if (o == null || !o.alive()) { dead = true; g.fx(Fx.TRAP, x, y, 2, owner); return; }
             float dx = o.px - x, dy = o.py - o.h / 2f - y, d = (float) StrictMath.hypot(dx, dy);
@@ -29,6 +39,7 @@ public final class Shot {
         if (age > BOOM_MAX) { dead = true; return; }
         for (Robot r : g.robots) { if (!r.alive() || r.id == owner || (bHits & 1 << r.id) != 0) continue;
             if (Math.abs(r.px - x) < Robot.HW + 6 && y > r.py - r.h - 6 && y < r.py + 4) { bHits |= 1 << r.id; r.damage(g, w.dmg, Math.signum(vx == 0 ? dir : vx) * w.knock, -1.5f, owner, x, y); } }
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && !bFoes.contains(f) && Math.abs(f.x - x) < f.hw + 6 && y > f.top() - 6 && y < f.y + 4) { bFoes.add(f); g.run.hurtAt(g, f, w.dmg); }
     }
     /** ICE THROW: cubo de hielo mediano delante de quien lo lanza. Quieto, cae al suelo. Al empujarlo (de lado, desde abajo saltando o cayéndole encima)
      *  sale disparado al lado contrario; al chocar con un rival se rompe y le quita 100 (no al que lo empujó); contra una pared se rompe. */
@@ -40,6 +51,7 @@ public final class Shot {
         if (bPhase == 0) { // quieto: cae y espera que lo empujen
             if (age > CUBE_IDLE) { shatter(g); return; }
  // queda suspendido en el aire: se puede empujar en las 4 direcciones
+            if (g.wet(y - hc * .2f)) y -= 1.5f; // en el agua flota: sube hasta quedar medio hundido
             for (Robot r : g.robots) {
                 if (!r.alive() || Math.abs(r.px - x) > hc + Robot.HW + 2 || r.py < y - hc - 1 || r.py - r.h > y + hc + 1) continue;
                 int dx = 0, dy = 0; float sx = Math.signum(x - r.px);
@@ -79,7 +91,8 @@ public final class Shot {
         if (wallH < WALL_H) { wallH = Math.min(WALL_H, wallH + 6); if (age % 3 == 0) g.fx(Fx.STEAM, x, y, 0, owner);
             for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < WALL_W / 2 + Robot.HW && r.py > y - wallH - 3 && r.py - r.h < y) r.py = Math.round(y - wallH); } // lo sube encima
         int hw = WALL_W / 2;
-        if (!g.t.solid((int) x - hw + 2, (int) y) && !g.t.solid((int) x + hw - 2, (int) y)) { vy = Math.min(8, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) y)) { vy = 0; break; } y++; } } else vy = 0; // cae
+        if (g.wet(y - wallH * .4f)) { vy = 0; if (!g.t.solid((int) x, (int) (y - wallH - 2))) y -= 1.5f; } // el muro de hielo flota: sube hasta quedar con un 40 % bajo el agua
+        else if (!g.t.solid((int) x - hw + 2, (int) y) && !g.t.solid((int) x + hw - 2, (int) y)) { vy = Math.min(8, vy + .4f); for (int k = 0; k < (int) Math.ceil(vy); k++) { if (g.t.solid((int) x, (int) y)) { vy = 0; break; } y++; } } else vy = 0; // cae
         if (bPhase == 0) { // quieto: lo empujan caminando contra él
             for (Robot r : g.robots) { if (!r.alive() || r.py <= y - wallH + 2 || r.py - r.h >= y) continue; float d = r.px - x;
                 boolean pushR = d < 0 && -d <= hw + Robot.HW + 2 && (r.prev & Input.RIGHT) != 0, pushL = d > 0 && d <= hw + Robot.HW + 2 && (r.prev & Input.LEFT) != 0;
@@ -133,7 +146,8 @@ public final class Shot {
             bHits |= 1 << r.id; if (r.id != owner) r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - 20); r.vy = -13; r.grounded = false; if (r.id != owner) { r.thrownT = 40; r.thrownBy = owner; } r.soak(g); }
         if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.thrownT == 0 && Math.abs(f.x - x) < 18 + f.hw && f.y > y - GEY_H && f.top() < y + 2) g.run.launchFoe(g, f, 0, w.dmg);
     }
-    /** RAIN CLOUD: nube sobre el rival más cercano que lo sigue 5 s; la lluvia moja a quien esté debajo (no a quien la lanzó) y apaga el fuego. */
+    /** RAIN CLOUD: nube verde sobre el rival más cercano que lo sigue 5 s; su lluvia ácida moja y quita vida (w.dmg cada CLOUD_TICK) a quien esté debajo (no a quien la lanzó) y apaga el fuego. */
+    public static final int CLOUD_TICK = 15;
     public static final int CLOUD_LIFE = 300; public static final float CLOUD_W = 34;
     public static final float CLOUD_SEEK = 400;
     void cloudMove(World g) {
@@ -144,7 +158,9 @@ public final class Shot {
         Robot t = null; float best = CLOUD_SEEK; for (Robot r : g.robots) if (r.alive() && r.id != owner) { float d = Math.abs(r.px - x) + Math.abs(r.py - 110 - y) * .5f; if (d < best) { best = d; t = r; } }
         if (t != null) { float tx = t.px, ty = t.py - 110; x += Math.max(-3.5f, Math.min(3.5f, tx - x)); y += Math.max(-3, Math.min(3, ty - y)); held = t.id; } // sigue al rival más cercano
         else if (!g.t.solid((int) (x + ang * 30), (int) y)) x += ang * 2.5f; } // si no hay nadie cerca, va derecho hacia donde se disparó
-        for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < CLOUD_W && r.py > y && r.py < y + 260) r.soak(g);
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && Math.abs(r.px - x) < CLOUD_W && r.py > y && r.py < y + 260 && g.sight(x, y + 10, r.px, r.py - r.h)) { r.soak(g);
+            if (age % CLOUD_TICK == 0) { float ovx = r.vx, ovy = r.vy; r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - r.h); r.vx = ovx; r.vy = ovy; } } // lluvia ácida: quita de a poco, sin empujar
+        if (g.run != null && age % CLOUD_TICK == 0) for (BaseRun.Foe f : g.run.foes) if (f.alive && Math.abs(f.x - x) < CLOUD_W && f.y > y && f.y < y + 260) g.run.hurtAt(g, f, w.dmg);
         for (int i = g.fires.size() - 1; i >= 0; i--) { int[] f = g.fires.get(i); if (Math.abs(f[0] - x) < CLOUD_W && f[1] > y && f[1] < y + 260) g.fires.remove(i); }
     }
     /** BOULDER: roca grande que rueda por el suelo (sube escalones chicos, cae por los bordes), golpea una vez a cada rival y rompe madera y cajas. */
@@ -379,6 +395,17 @@ public final class Shot {
             if (on) { if (k == 0 || k == Terrain.DEBRIS || k == Terrain.DECOR) g.t.set(xx, yy, Terrain.KINETIC); } else if (k == Terrain.KINETIC) g.t.set(xx, yy, 0); }
     }
     void shatter(World g) { dead = true; g.fx(Fx.ICE, x, y, 2, held >= 0 ? held : owner); } // se rompe en píxeles blancos
+    /** El fuego derrite la plataforma de agua congelada: el veneno vuelve a ser burbuja; el chorro y el cuerpo de agua se deshacen en agua. */
+    public void thaw(World g) {
+        if (iceT == 0) return; paintIce(g, false); iceT = 0; g.fx(Fx.STEAM, ix + iw / 2f, iy + ih / 2f, 1, owner);
+        if (!w.poison) { dead = true; g.fx(Fx.WAVE, ix + iw / 2f, iy + ih, 16, owner).b = 0; }
+    }
+    /** El fuego derrite un cubo, un muro de hielo o una bola de nieve: se vuelve agua que moja a quien esté cerca. */
+    public void melt(World g) {
+        if (dead) return; if (w.iwall) wallPaint(g, false); dead = true;
+        float cy = w.iwall ? y - wallH / 2f : y; g.fx(Fx.STEAM, x, cy, 1, owner); g.fx(Fx.WAVE, x, w.iwall ? y : cy + 10, 16, owner).b = 0;
+        for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 36 && Math.abs(r.py - r.h / 2f - cy) < 46) { r.douse(g); r.soak(g); }
+    }
     /** HURRICANE: tornado grande (4 robots de alto, 3 de ancho) delante de quien lo lanza; se levanta, atrae y eleva a los rivales cercanos. */
     public static final int HURR_LIFE = 210, HURR_GROW = 25; public static final float HURR_H = 4 * Robot.STAND_H, HURR_W = 78;
     public float hurrH() { return HURR_H * Math.min(1, age / (float) HURR_GROW) * (age > HURR_LIFE - 20 ? Math.max(0, (HURR_LIFE - age) / 20f) : 1); }
@@ -503,6 +530,8 @@ public final class Shot {
      */
     private void droneMove(World g) {
         Robot o = g.robots[owner];
+        if (w.cursor) { cursorMove(g, o); return; }
+        if (w.seeker || w.aqua) { tongueMove(g, o); return; }
         if (o.droneShot != this || !o.alive()) { explode(g); return; } // sin piloto, explota
         int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
         if (dx != 0 || dy != 0) {
@@ -527,6 +556,56 @@ public final class Shot {
             for (Robot r : g.robots) if (r.alive() && (r.id != owner || age > 45) && r.hits(x, y)) { explode(g); return; }
         }
         if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    /** Recorrido de la lengua de fuego y del cuerpo de agua (para dibujar su cola): las últimas TRAIL posiciones. */
+    public static final int TRAIL = 14; public float[] trail; public int trailN;
+    /** Cómo gira la lengua o el cuerpo de agua por cuadro: más que el dron. Cada cuánto vuelve a pegarle al mismo. */
+    public static final float TONGUE_TURN = .16f; public static final int TONGUE_HIT = 10;
+    int[] hitCd;
+    /** SEEKER FLAMER y ACUA BENDER: se manejan como el dron (la cruceta gira, B termina), pero no explotan: pasan a través de los rivales pegándoles
+     *  cada TONGUE_HIT cuadros. La lengua quema y prende la madera; el cuerpo de agua empuja fuerte, moja y apaga. Al chocar con una pared se deshacen. */
+    private void tongueMove(World g, Robot o) {
+        if (trail == null) { trail = new float[TRAIL * 2]; hitCd = new int[g.robots.length]; }
+        if (o.droneShot != this || !o.alive()) { fade(g); return; }
+        int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
+        if (dx != 0 || dy != 0) { float d = (float) StrictMath.atan2(dy, dx) - ang; while (d > 3.14159265f) d -= 6.2831853f; while (d < -3.14159265f) d += 6.2831853f; ang += Math.max(-TONGUE_TURN, Math.min(TONGUE_TURN, d)); }
+        if (w.seeker && g.wet(y)) { g.evaporate(x, y, owner); fade(g); return; } // la lengua se apaga en el agua
+        float c = (float) StrictMath.cos(ang), sn = (float) StrictMath.sin(ang), sp = w.speed * (w.aqua && g.wet(y) ? 1.3f : 1);
+        vx = c * sp; vy = sn * sp;
+        if ((in & Input.B) != 0 && (ctlPrev & Input.B) == 0 && age > 6) { fade(g); return; }
+        if (life > 0 && --life == 0) { fade(g); return; }
+        for (int k = 0; k < g.robots.length; k++) if (hitCd[k] > 0) hitCd[k]--;
+        int n = (int) (sp / 2) + 1;
+        for (int i = 0; i < n; i++) {
+            x += vx / n; y += vy / n;
+            if (g.t.solid((int) x, (int) y)) { x -= vx / n; y -= vy / n; if (w.seeker) g.igniteWood(x + c * 4, y + sn * 4, 8); g.hitProp(x + c * 3, y + sn * 3, w.dmg * 3, vx, vy); fade(g); return; }
+            for (Robot r : g.robots) if (r.alive() && r.id != owner && hitCd[r.id] == 0 && Math.abs(r.px - x) < Robot.HW + 6 && y > r.py - r.h - 6 && y < r.py + 6) {
+                hitCd[r.id] = TONGUE_HIT;
+                if (w.seeker) { r.damage(g, w.dmg, c * w.knock, -.6f, owner, x, y); g.burnChance(r, owner, .35f); g.fx(Fx.FIRE, x, y, 0, owner); }
+                else { r.douse(g); r.soak(g); r.damage(g, w.dmg, c * w.knock, sn * w.knock - 1.2f, owner, x, y); g.fx(Fx.JET, x, y, 0, owner).b = (int) (StrictMath.toDegrees(ang)); }
+            }
+            if (g.run != null && age % TONGUE_HIT == 0 && g.run.hurtFoe(g, x, y, w.dmg, w.seeker ? 0 : 1)) { }
+        }
+        if (w.seeker && age % 3 == 0) g.fx(Fx.SMOKE, x - c * 6, y - sn * 6, 1, 0);
+        System.arraycopy(trail, 0, trail, 2, TRAIL * 2 - 2); trail[0] = x; trail[1] = y; trailN = Math.min(TRAIL, trailN + 1);
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    /** La lengua o el cuerpo de agua se deshacen (sin explotar). */
+    void fade(World g) {
+        if (dead) return; dead = true;
+        if (w.seeker) { g.fx(Fx.FIRE, x, y, 1, owner); g.igniteWood(x, y, 10); }
+        else { g.fx(Fx.WAVE, x, y, 18, owner).b = 0; for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
+    }
+    /** ROCK PILAR: la X atraviesa todo y se mueve con la cruceta (sin inercia); A levanta el pilar en el suelo bajo ella, B la cancela. Solo la ve su dueño. */
+    public static final float XPILAR_V = 6;
+    private void cursorMove(World g, Robot o) {
+        if (o.droneShot != this || !o.alive()) { dead = true; return; }
+        if (age == 1) { x = o.px + o.facing * 70; y = o.py - 30; }
+        int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
+        float k = dx != 0 && dy != 0 ? .7071f : 1; x = Math.max(4, Math.min(g.t.W - 4, x + dx * XPILAR_V * k)); y = Math.max(4, Math.min(g.t.H - 4, y + dy * XPILAR_V * k)); vx = vy = 0;
+        if ((in & Input.A) != 0 && (ctlPrev & Input.A) == 0 && age > 4) { g.rockPilar(this); dead = true; return; }
+        if ((in & Input.B) != 0 && (ctlPrev & Input.B) == 0 && age > 4) { dead = true; return; }
+        if (life > 0 && --life == 0) dead = true;
     }
     private boolean near(Robot r, int d) { return Math.abs(r.px - x) < d && y > r.py - r.h - d && y < r.py + d; }
     private boolean hitRobot(World g, Robot r) {
@@ -705,6 +784,7 @@ public final class Shot {
     /** TOXIC FOG: donde choca se abre una nube grande. */
     void fogCloud(World g) { g.fog(x, y, 44, owner); for (int k = 0; k < 4; k++) g.fog(x + (k % 2 == 0 ? -1 : 1) * 30, y + (k < 2 ? -18 : 14), 30, owner); g.fx(Fx.STEAM, x, y, 2, owner); }
     public void explode(World g) {
+        if (w.seeker || w.aqua) { fade(g); return; } if (w.cursor) { dead = true; return; } // no explotan: se deshacen
         if (w.spike) { needleAt(g, x, y); dead = true; return; }
         if (w.fog) { fogCloud(g); dead = true; return; }
         dead = true;

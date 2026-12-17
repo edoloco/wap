@@ -41,7 +41,7 @@ public final class Terrain {
     }
     public int pagesAlive() { int n = 0; if (pages != null) for (byte[] b : pages) if (b != null) n++; return n; }
     /** 0 es aire; STEEL es indestructible; lo demás se destruye. */
-    public static final byte PANEL = 1, STEEL = 2, CRATE = 3, VENT = 4, COMPUTER = 5, DEBRIS = 6, DECOR = 7, METAL = 8, STONE = 9, EARTH = 10, WOOD = 11, KINETIC = 12; // KINETIC: pieza que se mueve en una base (choca, la dibuja el Renderer)
+    public static final byte PANEL = 1, STEEL = 2, CRATE = 3, VENT = 4, COMPUTER = 5, DEBRIS = 6, DECOR = 7, METAL = 8, STONE = 9, EARTH = 10, WOOD = 11, KINETIC = 12, ICE = 13; // KINETIC: pieza que se mueve en una base (choca, la dibuja el Renderer)
     /** Objetos con resistencia propia: {x, y, ancho, alto, material}. */
     public final java.util.ArrayList<int[]> props = new java.util.ArrayList<>();
     public static boolean isProp(int k) { return k == CRATE || k == COMPUTER || k == METAL || k == STONE; }

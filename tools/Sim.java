@@ -546,7 +546,7 @@ public class Sim {
         for(String[] c:cases){
             Base b=Base.empty("E");for(int x=0;x<16;x++)b.putTile(x,8,Base.T_STEEL,0,0);b.putThing(9,7,Base.E_TURRET);
             World w=new World(3,3,cargas(c[0]),b,false);Robot r=w.robots[0];BaseRun.Foe f=w.run.foes.get(0);for(int i=0;i<20;i++)w.step(new int[2]);Renderer fxr=new Renderer();fxr.reset(w); // los efectos pasan por el Renderer, como en el juego
-            r.px=(int)f.x-(c[0].equals("TORNADO GUN")||c[0].equals("BAZOOKA")?120:60);r.py=(int)f.y+1;r.facing=1;r.vy=0;float x0=f.x,hp0=f.hp;boolean ok=false;
+            r.px=(int)f.x-(c[0].equals("TORNADO GUN")||c[0].equals("BAZOOKA")?120:60);r.py=(int)f.y+1;r.facing=1;r.vy=0;if(c[1].equals("lanzado"))f.hp=500;float x0=f.x,hp0=f.hp;boolean ok=false;
             for(int i=0;i<240&&!ok;i++){w.step(new int[]{(i%30<20||c[0].equals("PROTON RAY")||c[0].equals("FAN"))?Input.A:0,0});fxr.consume(w,false);r.invuln=99;r.facing=1;for(int k=0;k<4;k++)r.ammo[k]=99;
                 switch(c[1]){case "lanzado":ok=f.thrownT>0||f.rot!=0;break;case "aturdido":ok=f.stunT>0&&f.hp<hp0;break;case "congelado":ok=f.frozenT>0;break;case "burbuja":ok=f.bubble!=null;break;case "atado":ok=f.lassoT>0;break;default:ok=Math.abs(f.x-x0)>3||f.kx!=0;}
                 if(!f.alive&&!c[1].equals("empujado"))break;}
@@ -728,7 +728,7 @@ public class Sim {
         World w=flat();Robot a=w.robots[0],b=w.robots[1];b.px=a.px+130;a.facing=1;run(w,0,2);Wpn bw=Wpn.ALL[Wpn.index("PLASMA BOOMERANG")];check(bw.element==Wpn.E_PLASMA,"PLASMA BOOMERANG es de plasma");
         for(int k=0;k<4;k++)a.loadout[k]=bw;a.ammo[3]=1;float h0=b.hp,ha=a.hp;float maxX=0,minY=1e9f,startY=0;int ph1=-1;boolean back=false,pic=false,pic2=false;java.util.ArrayList<float[]> path=new java.util.ArrayList<>();
         for(int i=0;i<260;i++){w.step(new int[]{i<2?Input.A:0,0});Shot bs=null;for(Shot sh:w.shots)if(sh.w.boomer)bs=sh;if(bs==null){if(!path.isEmpty()){back=true;break;}continue;}if(startY==0)startY=bs.y;path.add(new float[]{bs.x,bs.y});maxX=Math.max(maxX,bs.x-a.px);minY=Math.min(minY,bs.y);if(bs.bPhase==1&&!pic&&bs.hops>20){pic=true;shotPng(w,a.px+120,a.py-80,out,"51_bumeran.png");}}
-        check(maxX>=170&&maxX<=300,"sale girando en línea recta ("+(int)maxX+" px)");check(startY-minY>=90,"al devolverse da un círculo arriba ("+(int)(startY-minY)+" px)");check(back,"vuelve a quien lo lanzó");
+        check(maxX>=170&&maxX<=300,"sale girando en línea recta ("+(int)maxX+" px)");check(startY-minY>=50,"se curva hacia arriba como bumerán ("+(int)(startY-minY)+" px)");check(back,"vuelve a quien lo lanzó");
         check(b.hp<h0&&a.hp==ha,"daña al rival y no a quien lo lanzó ("+(h0-b.hp)+")");
         {World w2=flat();Robot a2=w2.robots[0];a2.facing=-1;run(w2,0,2);for(int k=0;k<4;k++)a2.loadout[k]=bw;a2.ammo[3]=1;float minX=0;for(int i=0;i<60;i++){w2.step(new int[]{i<2?Input.A:0,0});for(Shot sh:w2.shots)if(sh.w.boomer)minX=Math.min(minX,sh.x-a2.px);}check(minX<-150,"hacia la izquierda también");}
         // botón ALEATORIO en la pantalla de armas
@@ -744,7 +744,7 @@ public class Sim {
         World w=flat();Robot a=w.robots[0],b=w.robots[1];b.px=a.px+90;a.facing=1;run(w,0,2);b.invuln=0;b.hp=400;Wpn hw=Wpn.ALL[Wpn.index("HURRICANE")];check(hw.element==Wpn.E_WIND&&hw.reload==Wpn.ALL[Wpn.index("BIG NUKE")].reload,"HURRICANE es de viento y carga como BIG NUKE");
         for(int k=0;k<4;k++)a.loadout[k]=hw;a.ammo[3]=1;float h0=b.hp,ha=a.hp,maxUp=0;boolean caught=false,thrown=false,pic=false;int by0=b.py;
         for(int i=0;i<260;i++){w.step(new int[]{i<2?Input.A:0,0});caught|=b.whirl!=null;if(b.whirl!=null)maxUp=Math.max(maxUp,by0-b.py);if(caught&&b.whirl==null)thrown|=b.thrownT>0;Shot hs=null;for(Shot sh:w.shots)if(sh.w.hurricane)hs=sh;if(!pic&&hs!=null&&b.whirl!=null&&by0-b.py>100){pic=true;shotPng(w,hs.x,hs.y-110,out,"53_hurricane.png");check(hs.hurrH()>=4*Robot.STAND_H-1,"el tornado mide 4 robots de alto");}}
-        check(caught&&Math.abs(h0-b.hp-100)<1,"levanta al rival cercano y le quita 100 ("+(h0-b.hp)+")");check(maxUp>120,"lo eleva girando ("+(int)maxUp+" px)");check(thrown,"arriba sale disparado");check(a.hp==ha&&a.whirl==null,"no le afecta a quien lo lanza");
+        check(caught&&Math.abs(h0-b.hp-W("HURRICANE").dmg)<1,"levanta al rival cercano y le quita "+(int)W("HURRICANE").dmg+" ("+(h0-b.hp)+")");check(maxUp>120,"lo eleva girando ("+(int)maxUp+" px)");check(thrown,"arriba sale disparado");check(a.hp==ha&&a.whirl==null,"no le afecta a quien lo lanza");
         {World w2=flat();Robot a2=w2.robots[0],b2=w2.robots[1];b2.px=a2.px+450;a2.facing=1;run(w2,0,2);for(int k=0;k<4;k++)a2.loadout[k]=hw;a2.ammo[3]=1;boolean c2=false;for(int i=0;i<200;i++){w2.step(new int[]{i<2?Input.A:0,0});c2|=b2.whirl!=null;}check(!c2,"no alcanza a quien está lejos");}
         // ICE SPIKES
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+130;a.facing=1;run(w,0,2);b.invuln=0;b.hp=400;Wpn isp=Wpn.ALL[Wpn.index("ICE SPIKES")];check(isp.element==Wpn.E_ICE,"ICE SPIKES es de hielo");
@@ -752,14 +752,14 @@ public class Sim {
         for(int k=0;k<4;k++)a.loadout[k]=isp;a.ammo[3]=1;boolean up=false,pic2=false;int needles=0,hiN=0;java.util.HashSet<Shot> seen=new java.util.HashSet<>();pic=false;
         for(int i=0;i<200;i++){w.step(new int[]{i<2?Input.A:0,0});for(Shot sh:w.shots){if(sh.w.spike&&sh.vy<-.5f)up=true;if(sh.w.needle&&seen.add(sh)){needles++;if(sh.y<445)hiN++;}if(!pic&&sh.w.spike&&sh.age==40){pic=true;shotPng(w,a.px+120,a.py-110,out,"54_ice_spikes.png");}if(!pic2&&sh.w.needle&&sh.wait==0&&sh.age>4){pic2=true;shotPng(w,a.px+120,a.py-110,out,"54b_ice_agujas.png");}}}
         check(up,"la brisa flota hacia el cielo");check(needles>=6&&hiN>=5,"en el techo se forman al menos 6 agujas ("+needles+", "+hiN+" en el techo)");
-        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;run(w,0,2);b.invuln=0;b.hp=400;h0=b.hp;w.spawn(isp.splinter,0,b.px,b.py-90,0,0);boolean fz=false;for(int i=0;i<40;i++){w.step(new int[2]);fz|=b.frozenT>0;}check(h0-b.hp>=99&&fz,"la aguja de lleno quita 100 y el polvo congela ("+(h0-b.hp)+")");
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;run(w,0,2);b.invuln=0;b.hp=400;h0=b.hp;w.spawn(isp.splinter,0,b.px,b.py-90,0,0);boolean fz=false;for(int i=0;i<40;i++){w.step(new int[2]);fz|=b.frozenT>0;}check(h0-b.hp>=39&&fz,"la aguja de lleno quita 40 y el polvo congela ("+(h0-b.hp)+")");
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;run(w,0,2);h0=b.hp;w.spawn(isp.splinter,0,b.px+18,b.py-80,0,0);boolean fr2=false;for(int i=0;i<60;i++){w.step(new int[2]);fr2|=b.frozenT>0;}check(fr2&&h0-b.hp<50,"si cae al lado, el polvo blanco igual congela");
         w=flat();a=w.robots[0];run(w,0,2);w.frostPowder(a.px,a.py,0);run(w,0,5);check(a.frozenT==0,"el polvo no congela a quien lo lanzó");
         // ELECTRIC SPARK
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+100;a.facing=1;run(w,0,2);b.invuln=0;b.hp=400;Wpn es=Wpn.ALL[Wpn.index("ELECTRIC SPARK")];check(es.element==Wpn.E_ELEC,"ELECTRIC SPARK es eléctrica");
         for(int k=0;k<4;k++)a.loadout[k]=es;a.ammo[3]=1;h0=b.hp;int maxSp=0;boolean stun=false,zap=false,pic3=false;pic=false;float spd=0,sr=0;
         for(int i=0;i<90;i++){w.step(new int[]{i<2?Input.A:0,0});int n=0;for(Shot sh:w.shots){if(sh.w.zap)spd=Math.max(spd,Math.abs(sh.vx));if(sh.w.stun>0&&!sh.w.zap){n++;sr=Math.max(sr,Math.abs(sh.x-b.px));}if(sh.w.stun>0&&!sh.w.zap&&!pic3&&sh.age==6){pic3=true;shotPng(w,b.px,b.py-40,out,"55b_chispas.png");}if(sh.w.zap&&!pic&&sh.age==12){pic=true;shotPng(w,sh.x,sh.y-30,out,"55_electric_spark.png");}}maxSp=Math.max(maxSp,n);stun|=b.stunT>0;for(Fx f:w.fx)zap|=f.type==Fx.ZAP;w.fx.clear();}
-        check(spd<4,"el rayito es lento");check(h0-b.hp>=99&&h0-b.hp<120,"de lleno quita 100 ("+(h0-b.hp)+")");check(maxSp>=15,"suelta muchas chispas ("+maxSp+")");check(stun,"aturde");check(zap,"suena a electricidad");check(sr>70,"las chispas llegan lejos ("+(int)sr+" px)");
+        check(spd<4,"el rayito es lento");check(h0-b.hp>=W("ELECTRIC SPARK").dmg-1&&h0-b.hp<W("ELECTRIC SPARK").dmg+20,"de lleno quita "+(int)W("ELECTRIC SPARK").dmg+" ("+(h0-b.hp)+")");check(maxSp>=15,"suelta muchas chispas ("+maxSp+")");check(stun,"aturde");check(zap,"suena a electricidad");check(sr>70,"las chispas llegan lejos ("+(int)sr+" px)");
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+60;run(w,0,2);h0=b.hp;w.spawn(es.splinter,0,b.px-20,b.py-25,4,0);run(w,0,10);check(Math.abs(h0-b.hp-10)<1&&b.stunT>0,"una chispa quita 10 y aturde");
         ha=a.hp;w.spawn(es.splinter,0,a.px+2,a.py-25,0,0);run(w,0,10);check(a.hp==ha,"las chispas no dañan a quien disparó");
         {World w3=flat();Robot a3=w3.robots[0];a3.facing=1;run(w3,0,2);for(int k=0;k<4;k++)a3.loadout[k]=es;a3.ammo[3]=1;float maxD=0;for(int i=0;i<120;i++){w3.step(new int[]{i<2?Input.A:0,0});for(Shot sh:w3.shots)if(sh.w.zap)maxD=Math.max(maxD,sh.x-a3.px);}check(maxD<230,"y es corto ("+(int)maxD+" px)");}
@@ -774,7 +774,7 @@ public class Sim {
         for(int k=0;k<4;k++)a.loadout[k]=it;a.ammo[3]=1;for(int i=0;i<30;i++)w.step(new int[]{i<2?Input.A:0,0});Shot cb=null;for(Shot sh:w.shots)if(sh.w.cube)cb=sh;
         check(cb!=null&&cb.x>a.px&&cb.bPhase==0,"crea un cubo de hielo delante");float h0=b.hp;shotPng(w,a.px+60,a.py-60,out,"57_ice_throw.png");boolean fly=false,pic=false;
         for(int i=0;i<80;i++){w.step(new int[]{Input.RIGHT,0});if(cb!=null&&cb.bPhase==1){fly=true;if(!pic&&cb.hops==6){pic=true;shotPng(w,cb.x,cb.y-40,out,"57b_ice_throw_vuela.png");}}}
-        check(fly&&cb.vx>0,"al empujarlo sale disparado al lado contrario");check(Math.abs(h0-b.hp-100)<1&&cb.dead,"al golpear al rival se rompe y le quita 100 ("+(h0-b.hp)+")");
+        check(fly&&cb.vx>0,"al empujarlo sale disparado al lado contrario");check(Math.abs(h0-b.hp-W("ICE THROW").dmg)<1&&cb.dead,"al golpear al rival se rompe y le quita "+(int)W("ICE THROW").dmg+" ("+(h0-b.hp)+")");
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+600;a.facing=-1;run(w,0,2);for(int k=0;k<4;k++)a.loadout[k]=it;a.ammo[3]=1;for(int i=0;i<30;i++)w.step(new int[]{i<2?Input.A:0,0});cb=null;for(Shot sh:w.shots)if(sh.w.cube)cb=sh;
         check(cb!=null&&cb.x<a.px,"el cubo aparece hacia donde mira");a.facing=-1;for(int i=0;i<60;i++)w.step(new int[]{Input.LEFT,0});check(cb.bPhase==1||cb.dead,"empujado a la izquierda");for(int i=0;i<200&&!cb.dead;i++)w.step(new int[2]);check(cb.dead,"contra la pared se rompe");
         // MOJADO
@@ -805,7 +805,7 @@ public class Sim {
         for(int k=0;k<4;k++)a.loadout[k]=iw;a.ammo[3]=1;boolean steam=false;for(int i=0;i<30;i++){w.step(new int[]{i<2?Input.A:0,0});for(Fx f:w.fx)steam|=f.type==Fx.STEAM;w.fx.clear();}
         Shot wl=null;for(Shot sh:w.shots)if(sh.w.iwall)wl=sh;check(wl!=null&&wl.wallH==Shot.WALL_H&&wl.x>a.px,"sale un pilar de hielo del suelo, delante");check(steam,"aparece con vapor");check(w.t.solid((int)wl.x,(int)wl.y-30),"el pilar es sólido");shotPng(w,wl.x,wl.y-50,out,"60_ice_wall.png");
         float h0=b.hp,maxV=0;boolean acc=false;float pv=0;boolean pic=false;for(int i=0;i<120&&!wl.dead;i++){w.step(new int[]{Input.RIGHT,0});if(wl.bPhase==1){float v=Math.abs(wl.vx);if(v>pv+.1f&&pv>0)acc=true;pv=v;maxV=Math.max(maxV,v);if(!pic&&v>5){pic=true;shotPng(w,wl.x,wl.y-50,out,"60b_ice_wall_desliza.png");}}}
-        check(acc&&maxV<=Shot.CUBE_V+.01f&&maxV>8,"al empujarlo se desliza cada vez más rápido, hasta la velocidad del ICE THROW ("+maxV+")");check(wl.dead&&Math.abs(h0-b.hp-100)<1,"golpea al rival (100) y se rompe ("+(h0-b.hp)+")");
+        check(acc&&maxV<=Shot.CUBE_V+.01f&&maxV>8,"al empujarlo se desliza cada vez más rápido, hasta la velocidad del ICE THROW ("+maxV+")");check(wl.dead&&Math.abs(h0-b.hp-W("ICE WALL").dmg)<1,"golpea al rival ("+(int)W("ICE WALL").dmg+") y se rompe ("+(h0-b.hp)+")");
         int kin=0;for(int y=400;y<620;y++)for(int x=300;x<1500;x++)if(w.t.at(x,y)==Terrain.KINETIC)kin++;check(kin==0,"al romperse no deja nada sólido");
         // POISON WATER
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+90;a.facing=1;run(w,0,2);b.invuln=0;b.hp=400;Wpn pw=Wpn.ALL[Wpn.index("POISON WATER")];check(pw.element==Wpn.E_WATER,"POISON WATER es de agua");
@@ -829,7 +829,7 @@ public class Sim {
         check(shake&&rocks.size()==4&&left==2&&right==2&&sizes.size()>=3,"tiembla y caen 4 rocas, dos por lado, de distintos tamaños ("+left+"/"+right+")");check(breaks>=4,"al caer se rompen en piedritas ("+breaks+")");
         check(thrown,"el rival que pisa el suelo en ese rango sale volando");check(a.thrownT==0,"a quien lo activa no le pasa nada");
         w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+500;run(w,0,40);for(int k=0;k<4;k++)a.loadout[k]=eq;a.ammo[3]=1;boolean t2=false;for(int i=0;i<10;i++){w.step(new int[]{i<2?Input.A:0,0});t2|=b.thrownT>0;}check(!t2,"lejos no lo alcanza");
-        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;run(w,0,40);b.invuln=0;float h0=b.hp;w.spawn(eq.splinter,0,b.px,b.py-120,0,0);run(w,0,40);check(Math.abs(h0-b.hp-10)<1,"una roca quita 10 ("+(h0-b.hp)+")");
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=a.px+300;run(w,0,40);b.invuln=0;float h0=b.hp;w.spawn(eq.splinter,0,b.px,b.py-120,0,0);run(w,0,40);check(Math.abs(h0-b.hp-14)<1,"una roca quita 14 ("+(h0-b.hp)+")");
     }
 
     static void arcoElectrico(String out)throws Exception{
@@ -886,6 +886,67 @@ public class Sim {
         // dibujos de todas las etapas
         BufferedImage s2=new BufferedImage(1500,260,BufferedImage.TYPE_INT_RGB);J g2=new J(s2);g2.clear(0xFF0E1A16);float x=60;
         String[][] all={PetArt.G1,PetArt.G2,PetArt.A3,PetArt.A4,PetArt.A5,PetArt.B3,PetArt.B4,PetArt.B5,PetArt.C3,PetArt.C4,PetArt.C5};for(String[] sp:all){PetArt.draw(g2,sp,x,220,8,0,0);x+=sp[0].length()*8+18;}ImageIO.write(s2,"png",new File(out,"p11_etapas.png"));
+    }
+    static Robot arm(World w,int i,String n){Robot r=w.robots[i];r.loadout[3]=W(n);r.ammo[3]=W(n).clip;r.reload[3]=0;r.delay[3]=0;r.lastSlot=3;return r;}
+    static void armas93(String out)throws Exception{
+        // RAIN CLOUD: lluvia ácida verde
+        World w=flat();Robot a=arm(w,0,"RAIN CLOUD"),b=w.robots[1];b.px=a.px+120;b.py=600;run(w,0,2);run(w,Input.A,1);run(w,0,90);
+        check(b.hp<100&&b.soakT>0,"RAIN CLOUD: la lluvia ácida moja y quita vida ("+b.hp+")");float hc=b.hp;run(w,0,140);check(b.hp<hc,"y sigue quitando mientras está debajo ("+b.hp+")");
+        w=flat();a=arm(w,0,"RAIN CLOUD");b=w.robots[1];b.px=a.px+120;run(w,0,2);run(w,Input.A,1);run(w,0,70);shotPng(w,a.px+80,a.py-120,out,"93_lluvia_acida.png");
+        // PLASMA BOOMERANG: curva de bumerán
+        w=flat();a=arm(w,0,"PLASMA BOOMERANG");run(w,0,2);run(w,Input.A,1);Shot bm=null;for(int i=0;i<10&&bm==null;i++){w.step(new int[2]);for(Shot s:w.shots)if(s.w.boomer)bm=s;}
+        float y0=bm.y,x0=bm.x,minY=1e9f,maxX=-1e9f;float[] path=new float[400];int np=0;for(int i=0;i<400&&!bm.dead;i++){w.step(new int[2]);minY=Math.min(minY,bm.y);maxX=Math.max(maxX,bm.x);if(i%3==0&&np<398){path[np++]=bm.x;path[np++]=bm.y;}}
+        check(maxX>x0+170&&minY<y0-50,"PLASMA BOOMERANG: va lejos y se curva hacia arriba como bumerán (lejos "+(int)(maxX-x0)+", alto "+(int)(y0-minY)+")");
+        check(bm.dead,"y vuelve a la mano de quien lo lanzó");
+        {Renderer rd=new Renderer();rd.reset(w);rd.consume(w,false);rd.freeCam=true;rd.camX=a.px+100;rd.camY=a.py-60;BufferedImage im=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);J g=new J(im);rd.drawWorld(g,w,0);
+            Graphics2D g2=im.createGraphics();g2.setColor(new Color(0x9A4CFF));float z=rd.zoom;for(int i=0;i+3<np;i+=2)g2.drawLine((int)((path[i]-rd.camX)*z+640),(int)((path[i+1]-rd.camY)*z+360),(int)((path[i+2]-rd.camX)*z+640),(int)((path[i+3]-rd.camY)*z+360));ImageIO.write(im,"png",new File(out,"93_bumeran_recorrido.png"));}
+        // RIFLE
+        check(W("RIFLE").dmg>=70&&W("RIFLE").sight&&W("RIFLE").look==Wpn.BULLET,"RIFLE: bala muy letal (70), con aspecto de perdigón y mira láser");
+        w=flat();a=arm(w,0,"RIFLE");b=w.robots[1];b.px=a.px+340;a.lastSlot=3;run(w,0,3);shotPng(w,a.px+170,a.py-40,out,"93_rifle_mira.png");
+        float hb=b.hp;run(w,Input.A,1);run(w,0,20);check(hb-b.hp>=60,"el RIFLE quita mucho de un tiro ("+(hb-b.hp)+")");
+        // SEEKER FLAMER
+        w=flat();a=arm(w,0,"SEEKER FLAMER");b=w.robots[1];b.px=a.px+220;run(w,0,2);run(w,Input.A,1);run(w,0,14);check(a.piloting()&&a.droneShot.w.seeker,"SEEKER FLAMER: la lengua de fuego se maneja como el dron");
+        Shot sk=a.droneShot;float sy=sk.y;run(w,Input.UP,10);check(sk.y<sy-20,"la cruceta la dirige ("+(int)(sy-sk.y)+")");run(w,Input.DOWN,6);run(w,Input.RIGHT,4);
+        shotPng(w,sk.x,sk.y,out,"93_seeker_flamer.png");
+        hb=b.hp;for(int i=0;i<60&&!sk.dead;i++){float d=(float)Math.atan2(b.py-27-sk.y,b.px-sk.x);int in=(Math.cos(d)>.38?Input.RIGHT:0)|(Math.cos(d)<-.38?Input.LEFT:0)|(Math.sin(d)>.38?Input.DOWN:0)|(Math.sin(d)<-.38?Input.UP:0);run(w,in,1);}
+        check(b.hp<hb,"quema a quien toca sin explotar ("+(hb-b.hp)+")");run(w,Input.B,1);run(w,0,2);check(sk.dead&&!a.piloting(),"B la apaga y vuelve el control");
+        // ACUA BENDER
+        w=flat();a=arm(w,0,"ACUA BENDER");b=w.robots[1];b.px=a.px+160;run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot aq=a.droneShot;check(aq!=null&&aq.w.aqua,"ACUA BENDER: cuerpo de agua manejable");
+        run(w,Input.RIGHT,10);shotPng(w,aq.x,aq.y,out,"93_acua_bender.png");hb=b.hp;int bx=b.px;run(w,Input.RIGHT,30);check(b.hp<hb&&b.soakT>0,"golpea y moja ("+(hb-b.hp)+")");check(b.px>bx+6,"y empuja fuerte ("+(b.px-bx)+")");
+        // ROCK PILAR
+        w=flat();a=arm(w,0,"ROCK PILAR");b=w.robots[1];b.px=a.px+220;for(int y=600;y<640;y++)for(int x=b.px-60;x<b.px+60;x++)w.t.tex[y*1800+x]=0xFF22AA44;
+        run(w,0,2);run(w,Input.A,1);run(w,0,14);Shot xc=a.droneShot;check(xc!=null&&xc.w.cursor,"ROCK PILAR: aparece la X");
+        int ax=a.px;run(w,Input.RIGHT,24);check(Math.abs(a.px-ax)<=1&&xc.x>a.px+180,"la cruceta mueve la X y el personaje se queda quieto");
+        run(w,Input.DOWN,6);shotPng(w,xc.x,xc.y,out,"93_rock_pilar_x.png");
+        {Renderer rd=new Renderer();rd.reset(w);rd.consume(w,false);rd.freeCam=true;rd.camX=xc.x;rd.camY=xc.y;BufferedImage i0=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB),i1=new BufferedImage(1280,720,BufferedImage.TYPE_INT_RGB);rd.drawWorld(new J(i0),w,0);Renderer r2=new Renderer();r2.reset(w);r2.consume(w,false);r2.freeCam=true;r2.camX=xc.x;r2.camY=xc.y;r2.drawWorld(new J(i1),w,1);
+            int diff=0;for(int y=0;y<720;y+=2)for(int x=0;x<1280;x+=2)if(i0.getRGB(x,y)!=i1.getRGB(x,y))diff++;check(diff>20,"la X solo la ve quien la maneja (dif. "+diff+")");}
+        hb=b.hp;while(Math.abs(xc.x-b.px)>4){run(w,xc.x<b.px?Input.RIGHT:Input.LEFT,1);}run(w,0,1);run(w,Input.A,1);run(w,0,30);
+        check(!w.pillars.isEmpty()&&w.pillars.get(0).color==0xFF22AA44,"el pilar sale del color de la plataforma ("+Integer.toHexString(w.pillars.isEmpty()?0:w.pillars.get(0).color)+")");
+        check(b.hp<hb&&(b.thrownT>0||b.py<560),"si sale bajo un rival lo lanza como el GROUND BENDER ("+(hb-b.hp)+")");
+        run(w,0,10);shotPng(w,w.pillars.get(0).x+17,540,out,"93_rock_pilar.png");
+        // viento: empuja los otros disparos y a los personajes
+        w=flat();Shot fn=w.spawn(W("FAN"),0,700,500,8,0);Shot gr=w.spawn(W("GRENADE"),1,712,500,0,0);w.step(new int[2]);check(gr.vx>.3f,"el viento desvía los otros disparos ("+gr.vx+")");
+        w=flat();a=w.robots[0];b=w.robots[1];b.px=700;run(w,0,2);float bvx=b.vx;for(int i=0;i<8;i++){w.spawn(W("FEATHER BLADES"),0,b.px-24,b.py-27,6,0);w.step(new int[2]);}check(b.px>700,"las armas de viento empujan a los personajes ("+(b.px-700)+")");
+        // todas las armas destruyen un dron
+        w=flat();a=arm(w,0,"ELECTRIC THUNDER");b=w.robots[1];Shot dr=w.spawn(W("DRONE"),1,a.px+300,a.py-31,0,0);b.droneShot=dr;dr.ang=3.14159f;run(w,Input.A,1);run(w,0,14);check(dr.dead,"un rayo (ELECTRIC THUNDER) destruye el dron");
+        w=flat();a=arm(w,0,"RAIN CLOUD");b=w.robots[1];dr=w.spawn(W("DRONE"),1,a.px+60,a.py-60,0,0);b.droneShot=dr;dr.ang=-1.57f;Shot cl=w.spawn(W("RAIN CLOUD"),0,a.px+60,a.py-120,0,0);cl.age=2;w.step(new int[2]);w.step(new int[2]);check(dr.dead,"la nube también lo destruye");
+        // agua del nivel: el hielo la congela, el fuego la derrite y evapora
+        w=flat();w.water=560;for(int i=0;i<10;i++){w.spawn(W("FREEZEE FLOW"),0,820+i*6,540,0,4);w.step(new int[2]);}run(w,0,10);int ice=0;for(int x=780;x<900;x++)for(int y=550;y<575;y++)if(w.t.at(x,y)==Terrain.ICE)ice++;
+        check(ice>200,"el hielo congela la parte del agua del nivel que toca ("+ice+" px)");
+        shotPng(w,850,560,out,"93_agua_congelada.png");
+        float y0w=w.water;a=w.robots[0];a.px=850;a.py=556;run(w,0,40);check(a.py<=w.water&&a.grounded,"se puede caminar sobre el agua congelada");
+        for(int i=0;i<30;i++){w.spawn(W("FLAMER"),0,830+i%10*4,530,0,3);w.step(new int[2]);}run(w,0,20);int ice2=0;for(int x=780;x<900;x++)for(int y=550;y<575;y++)if(w.t.at(x,y)==Terrain.ICE)ice2++;check(ice2<ice-50,"el fuego derrite el hielo ("+ice+"→"+ice2+")");
+        w=flat();w.water=560;a=arm(w,0,"FLAMER");run(w,0,3);int wl=w.water;run(w,Input.A,1);run(w,0,14);check(w.water>wl,"fuego activado bajo el agua del nivel: la evapora un poco ("+wl+"→"+w.water+")");
+        w=flat();a=arm(w,0,"FLAMER");run(w,0,3);Shot pw=w.spawn(W("POISON WATER"),1,a.px+14,a.py-31,0,0);run(w,Input.A,1);run(w,0,14);check(pw.dead,"fuego activado dentro de un cuerpo de agua (POISON WATER) lo evapora");
+        w=flat();Shot pw2=w.spawn(W("POISON WATER"),1,900,500,0,0);w.step(new int[2]);pw2.freezeWater(w,0);check(pw2.iceT>0,"agua congelada");w.spawn(W("FLAMER"),0,900,470,0,3);for(int i=0;i<10;i++)w.step(new int[2]);check(pw2.iceT==0&&!pw2.dead,"el fuego derrite el agua congelada y vuelve a ser agua");
+        // hielo que flota
+        w=flat();w.water=540;a=arm(w,0,"ICE THROW");a.py=600;run(w,Input.A,1);run(w,0,80);Shot cu=null;for(Shot s:w.shots)if(s.w.cube)cu=s;check(cu!=null&&cu.y<=w.water+2&&cu.y>w.water-14,"el cubo de hielo flota en el agua ("+(cu==null?-1:(int)cu.y)+", agua "+w.water+")");
+        w.spawn(W("FLAMER"),0,cu.x-20,cu.y-8,4,0);for(int i=0;i<10;i++)w.step(new int[2]);check(cu.dead,"el fuego derrite el cubo de hielo");
+        // madera: el fuego se pasa más lento
+        check(World.FIRE_SPREAD>=100,"el fuego se pasa más lento en la madera ("+World.FIRE_SPREAD+")");
+        // equilibrio
+        String[] big={"ELECTRIC SPARK","ICE THROW","ICE WALL","HURRICANE"};for(String n:big)check(W(n).dmg<100,"equilibrio: "+n+" ya no mata de un golpe ("+W(n).dmg+")");
+        check(W("CANNON PUNCH").dmg>=10&&W("ELECTRIC THUNDER").dmg>=18,"equilibrio: las armas débiles pegan más");
     }
     static void miraLibre(String out)throws Exception{
         World w=flat();Robot a=w.robots[0];a.facing=1;run(w,0,40);for(int k=0;k<4;k++)a.loadout[k]=W("BOUNCY LASER");a.ammo[3]=3;
@@ -978,7 +1039,7 @@ public class Sim {
         determinismNew();
     }
     static void determinismNew(){
-        String[] ws={"LAVA BUCKET","FIRE WHIP","SNOWBALL","TESLA COIL","CHAIN LIGHTNING","BLACK HOLE BOMB","TELEPORT ORB","SAND STORM","SPRING MINE"};
+        String[] ws={"LAVA BUCKET","FIRE WHIP","SNOWBALL","TESLA COIL","CHAIN LIGHTNING","BLACK HOLE BOMB","TELEPORT ORB","SAND STORM","SPRING MINE","SEEKER FLAMER","ACUA BENDER","ROCK PILAR","RAIN CLOUD","PLASMA BOOMERANG","FAN","FREEZEE FLOW","FLAMER"};
         for(String n:ws){int[] h=new int[2];for(int rep=0;rep<2;rep++){World w=flat();Robot a=w.robots[0],b=w.robots[1];b.px=a.px+220;for(int k=0;k<4;k++){a.loadout[k]=W(n);b.loadout[k]=W(n);}a.ammo[3]=W(n).clip;b.ammo[3]=W(n).clip;b.facing=-1;
             for(int i=0;i<400;i++)w.step(new int[]{i%50<20?Input.A:0,i%70<25?Input.A|Input.LEFT:0});h[rep]=w.hash();}
             check(h[0]==h[1],"determinista: "+n);}
@@ -1012,5 +1073,5 @@ public class Sim {
         Wpn[] kk=new Wpn[4];java.util.Arrays.fill(kk,Wpn.ALL[0]);World ww=new World(1,1,kk,kk,Level.empty("MADERA"));ww.robots[0].px=100;ww.robots[1].px=1700;ww.t.rect(700,500,1000,560,true,4,Terrain.WOOD,0xFFC8955A);ww.igniteWood(702,530,6);int f0=ww.fires.size();for(int k=0;k<30;k++){ww.spawn(W("FAN"),0,690,530,3,0);ww.step(new int[2]);}
         check(ww.fires.size()>f0+1,"combo: el viento esparce el fuego de la madera ("+f0+"→"+ww.fires.size()+")");
     }
-    public static void main(String[] a)throws Exception{petTest(a.length>0?a[0]:"out");miraLibre(a.length>0?a[0]:"out");ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
+    public static void main(String[] a)throws Exception{petTest(a.length>0?a[0]:"out");miraLibre(a.length>0?a[0]:"out");armas93(a.length>0?a[0]:"out");ultimasNueve(a.length>0?a[0]:"out");nuevasNueve(a.length>0?a[0]:"out");niebla(a.length>0?a[0]:"out");arcoElectrico(a.length>0?a[0]:"out");terremoto(a.length>0?a[0]:"out");muroVeneno(a.length>0?a[0]:"out");fuegoRebote(a.length>0?a[0]:"out");hieloMojado(a.length>0?a[0]:"out");tresArmas(a.length>0?a[0]:"out");bumeran(a.length>0?a[0]:"out");fuegoAgua(a.length>0?a[0]:"out");armasElementos(a.length>0?a[0]:"out");efectosEnemigos(a.length>0?a[0]:"out");basesPorPartes(a.length>0?a[0]:"out");editorBases(a.length>0?a[0]:"out");bases(a.length>0?a[0]:"out");personalizarSalas(a.length>0?a[0]:"out");hieloRayoTornado(a.length>0?a[0]:"out");burbuja(a.length>0?a[0]:"out");premiosTorre(a.length>0?a[0]:"out");ultimaVida(a.length>0?a[0]:"out");desarrollador(a.length>0?a[0]:"out");golpe();mandoSalto();vidaGancho();editorNuevo(a.length>0?a[0]:"out");aspecto(a.length>0?a[0]:"out");dron(a.length>0?a[0]:"out");armas();piezas(a.length>0?a[0]:"out");fx(a.length>0?a[0]:"out");mech();bodies();online();update();weapons();determinism();soak();shots(a.length>0?a[0]:"out");sheet(a.length>0?a[0]:"out");cuadros(a.length>0?a[0]:"out");System.out.println("fallas: "+fails);}
 }

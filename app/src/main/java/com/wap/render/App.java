@@ -555,7 +555,7 @@ public final class App {
     void sounds() {
         for (Fx f : w.fx) switch (f.type) {
             case Fx.EXPLODE: au.play(f.a > 50 ? Audio.BIG : Audio.BOOM); break;
-            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; if (n.equals("ACUA BLAST")) { long now = System.nanoTime(); if (now - jetSnd > 380_000_000L) { jetSnd = now; au.play(Audio.JET); } break; } au.play(n.endsWith("SHOTGUN") ? Audio.BLAST : Audio.SHOT); break; }
+            case Fx.FLASH: { if (f.b < 0) { au.play(Audio.SHOT); break; } String n = Wpn.ALL[(int) f.b].base; if (n.equals("ACUA BLAST")) { long now = System.nanoTime(); if (now - jetSnd > 380_000_000L) { jetSnd = now; au.play(Audio.JET); } break; } au.play(n.endsWith("SHOTGUN") || n.equals("RIFLE") ? Audio.BLAST : Audio.SHOT); break; }
             case Fx.ARMOR: au.play(Audio.ARMOR); break;
             case Fx.BOLT: au.play(Audio.BLAST); break;
             case Fx.WAVE: au.play(Audio.WATER); break;
