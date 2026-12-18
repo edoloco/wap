@@ -81,6 +81,10 @@ public final class Robot {
     /** VOLT RUSH: vibra cargando (VOLT_CHARGE) y sale disparado (VOLT_RUN cuadros a VOLT_V) hacia la cruceta o la mira, atravesando y electrocutando a los rivales. */
     public static final int VOLT_CHARGE = 16, VOLT_RUN = 20; public static final float VOLT_V = 10; public int voltT, voltHit; public float voltVx, voltVy; public Wpn voltW;
     public boolean volting() { return voltT > 0; }
+    /** STATIC FIELD: cuánto dura la esfera y su radio (más grande mojado). PORTAL GUN: qué portal toca ahora (0 morado, 1 naranjo) y espera entre pasadas. */
+    public static final int STATIC_TIME = 240; public static final float STATIC_R = 40, STATIC_R_WET = 58; public int staticT; public Wpn staticW; public int[] staticCd = new int[8];
+    public float staticR() { return soakT > 0 ? STATIC_R_WET : STATIC_R; }
+    public int portalNext, portalCd;
     public static final int PEND_TIME = 420; public int knockT, knockCd, beamT, trapAim = 1, lassoFree, killedBy = -1, lassoT, lassoBy, flinchT, stunT, stompCd, thrownT, rollT; public float aim = 0; public boolean aiming; int xTap; public int lastSlot = 3; /** Doble toque de X: la mira vuelve al frente. */ public static final int DOUBLE_TAP = 16; int thrownBy, airJumps; Robot[] all; Robot hitBody, stompOn; boolean ghost, stompHit;
     /** Equipo: los del mismo equipo no se hacen daño. En todos contra todos cada uno tiene el suyo. */
     public int team;
@@ -150,7 +154,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; flyT = 0; zapT = 0; voltT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 0; xTap = 0; lastSlot = 3;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; flyT = 0; zapT = 0; voltT = 0; staticT = 0; portalCd = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 0; xTap = 0; lastSlot = 3;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -213,6 +217,7 @@ public final class Robot {
             float v = w.speed * (w.parts > 1 && w.stagger == 0 ? g.rng.r(.82f, 1.1f) : 1);
             float dx = (float) StrictMath.cos(a) * facing, dy = (float) StrictMath.sin(a);
             if (w.lasso) g.proton(this, mx, my, dx, dy);
+            else if (w.staticF) { if (i == 0) { staticW = w; staticT = STATIC_TIME; java.util.Arrays.fill(staticCd, 0); } }
             else if (w.volt) { if (i == 0) { voltW = w; voltT = VOLT_CHARGE + VOLT_RUN; voltHit = 0; float n = Math.max(.01f, (float) StrictMath.hypot(dx, dy)); voltVx = dx / n; voltVy = dy / n; rope = 0; } }
             else if (w.fly) { if (i == 0) { flyW = w; flyT = FLY_TIME; vy = Math.min(vy, -3); rollT = 20; } }
             else if (w.drone) { if (droneShot == null || droneShot.dead) { Shot sh = g.spawn(w, id, mx, my, dx * w.speed, dy * w.speed); if (sh != null) { droneShot = sh; sh.ang = (float) StrictMath.atan2(dy, dx); } } }

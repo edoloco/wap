@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 55;
+    public static final int RULES = 56;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -164,6 +164,8 @@ public final class World {
         if (o.w.hole) return dx * dx + dy * dy < 30 * 30;
         if (o.w.bubble) return dx * dx + dy * dy < (Shot.BUBBLE_R * .6f) * (Shot.BUBBLE_R * .6f);
         if (o.w.aqua) return dx * dx + dy * dy < 18 * 18;
+        if (o.w.whirl) return o.bPhase == 1 ? dx * dx + dy * dy < (Shot.WHIRL_CORE + 8) * (Shot.WHIRL_CORE + 8) : dx < 9 && Math.abs(dy) < 9;
+        if (o.w.airRing) return dx < Shot.AIR_R && Math.abs(dy) < Shot.AIR_R;
         if (o.w.seeker || o.w.breeze) return dx < 10 && Math.abs(dy) < 10;
         return dx < 7 && Math.abs(dy) < 7;
     }
@@ -337,14 +339,14 @@ public final class World {
             if (o.w.pillar || o.w.tesla || o.w.hole || o.w.lavaFlow || o.w.spring || o.w.trap || o.w.wave || o.w.geyser || o.w.strike || o.w.quake || o.w.cube || o.w.iwall || o.w.boomer || o.w.magnet || o.w.boulder) continue; // estructuras y armas con recorrido propio
             o.vx += vx * WIND_SHOT; o.vy += vy * WIND_SHOT; } // las balas, bombas y chispas se desvían
         int team = owner >= 0 && owner < robots.length ? robots[owner].team : -9;
-        for (Robot r : robots) if (r.alive() && r.id != owner && r.team != team && Math.abs(r.px - x) < R + Robot.HW && r.py > y - R && r.py - r.h < y + R && r.bubble == null && r.frozenT == 0) {
+        if (src == null || !src.w.airRing) for (Robot r : robots) if (r.alive() && r.id != owner && r.team != team && Math.abs(r.px - x) < R + Robot.HW && r.py > y - R && r.py - r.h < y + R && r.bubble == null && r.frozenT == 0) {
             r.vx = Math.max(-WIND_BOT_MAX, Math.min(WIND_BOT_MAX, r.vx + vx * WIND_BOT)); if (vy < 0 && !r.grounded) r.vy += vy * WIND_BOT * .6f; }
         if (run != null && tick % 2 == 0) run.fan(this, x, y, vx * .5f, vy * .5f);
         for (Prop p : props) if (!p.gone && x + R > p.x && x - R < p.x + p.w && y + R > p.y && y - R < p.y + p.h) push(p, vx * .015f, vy * .015f);
     }
     /** Combo hielo + agua: algo de hielo que toca una burbuja de POISON WATER o el chorro de un GEYSER los congela en una plataforma. */
     void iceWater() {
-        for (Shot s : shots) { if (s.dead || s.iceT > 0) continue; boolean pool = s.w.poison || s.w.aqua, gey = s.w.geyser && s.bPhase == 2; if (!pool && !gey) continue;
+        for (Shot s : shots) { if (s.dead || s.iceT > 0) continue; boolean pool = s.w.poison || s.w.aqua || s.w.whirl && s.bPhase == 1, gey = s.w.geyser && s.bPhase == 2; if (!pool && !gey) continue;
             int by = -1; boolean hit = false;
             for (Shot o : shots) if (o != s && !o.dead && o.wait == 0 && o.w.element == Wpn.E_ICE && !o.w.iwall && !o.w.cube && o.iceT == 0) {
                 boolean in = pool ? (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) < (Shot.POISON_R + 4 + o.size) * (Shot.POISON_R + 4 + o.size) : Math.abs(o.x - s.x) < 14 + o.size && o.y > s.y - Shot.GEY_H && o.y < s.y + 2;
@@ -717,6 +719,7 @@ public final class World {
         for (Shot s : shots) { if (s.dead || s.iceT > 0) continue;
             if (s.w.poison && (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < (Shot.POISON_R + 4) * (Shot.POISON_R + 4)) { s.dead = true; any = true; fx(Fx.STEAM, s.x, s.y, 1, by); fx(Fx.STEAM, s.x - 14, s.y + 6, 1, by); }
             else if (s.w.aqua && Math.abs(s.x - x) < 16 && Math.abs(s.y - y) < 16) { s.dead = true; any = true; fx(Fx.STEAM, s.x, s.y, 1, by); }
+            else if (s.w.whirl && s.bPhase == 1 && Math.abs(s.x - x) < Shot.WHIRL_CORE + 6 && Math.abs(s.y - y) < Shot.WHIRL_CORE + 6) { s.dead = true; any = true; fx(Fx.STEAM, s.x, s.y, 1, by); }
             else if (s.w.geyser && s.bPhase == 2 && Math.abs(s.x - x) < 16 && y < s.y + 2 && y > s.y - Shot.GEY_H) { s.dead = true; any = true; fx(Fx.STEAM, s.x, y, 1, by); } }
         if (wet(y)) { fx(Fx.STEAM, x, water, 1, by); fx(Fx.STEAM, x + 20, water, 1, by); } // el agua grande del escenario no cambia de nivel: solo echa vapor
         if (any) fx(Fx.SOAK, x, y, 1, by);
@@ -751,6 +754,46 @@ public final class World {
         }
     }
     public static final int MUD_DROPS = 6;
+    // ---------- STATIC FIELD
+    /** La esfera electrocuta a quien entra (cada uno, una vez por STATIC_CD) y desvía las balas comunes, que pasan a ser del dueño. */
+    public static final int STATIC_CD = 40;
+    void staticField(Robot r) {
+        r.staticT--; float cx = r.px, cy = r.py - r.h / 2f, R = r.staticR();
+        for (int i = 0; i < r.staticCd.length; i++) if (r.staticCd[i] > 0) r.staticCd[i]--;
+        for (Robot o : robots) if (o != r && o.alive() && !r.ally(o) && o.id < r.staticCd.length && r.staticCd[o.id] == 0) { float dx = o.px - cx, dy = o.py - o.h / 2f - cy;
+            if (dx * dx + dy * dy < (R + 10) * (R + 10)) { r.staticCd[o.id] = STATIC_CD; int pe = dmgElem; dmgElem = Wpn.E_ELEC; o.damage(this, r.staticW == null ? 8 : r.staticW.dmg, Math.signum(dx + .1f) * 2, -1.5f, r.id, o.px, o.py - o.h / 2f); dmgElem = pe; o.zap(Robot.ZAP_T); Fx f = fx(Fx.ARC, cx, cy, 1, r.id); f.c = o.px; f.d = o.py - o.h / 2f; f.b = 1; } }
+        for (Shot s : shots) { if (s.dead || s.owner == r.id || s.w.element != Wpn.E_NORMAL || s.w.radius > 0 || s.w.drone || s.w.trap || s.w.spring) continue;
+            float dx = s.x - cx, dy = s.y - cy, d2 = dx * dx + dy * dy; if (d2 > R * R || d2 < 1) continue;
+            float d = (float) StrictMath.sqrt(d2), nx = dx / d, ny = dy / d, dot = s.vx * nx + s.vy * ny; if (dot >= 0) continue; // ya va saliendo
+            s.vx -= 2 * dot * nx; s.vy -= 2 * dot * ny; s.owner = r.id; s.skip = r.id; s.x = cx + nx * (R + 1); s.y = cy + ny * (R + 1); fx(Fx.ZAP, s.x, s.y, 0, r.id); }
+        if (run != null && tick % 10 == 0) for (BaseRun.Foe f : run.foes) if (f.alive && f.hit(cx, cy, R)) { run.hurtAt(this, f, 4); f.stunT = Math.max(f.stunT, 30); }
+        hitDrone(cx, cy, R, r.id);
+    }
+    // ---------- PORTAL GUN
+    /** Portales {x, y, dueño, color (0 morado, 1 naranjo), vida}: cada personaje tiene a lo más uno de cada color. */
+    public final ArrayList<float[]> portals = new ArrayList<>();
+    public static final int PORTAL_LIFE = 480, PORTAL_CD = 36; public static final float PORTAL_RX = 12, PORTAL_RY = 24;
+    public void placePortal(int owner, float x, float y) {
+        if (owner < 0 || owner >= robots.length) return; Robot r = robots[owner]; int c = r.portalNext; r.portalNext ^= 1;
+        for (int i = portals.size() - 1; i >= 0; i--) { float[] p = portals.get(i); if ((int) p[2] == owner && (int) p[3] == c) portals.remove(i); }
+        portals.add(new float[]{x, y, owner, c, PORTAL_LIFE}); fx(Fx.TELE, x, y, 1, owner);
+    }
+    public float[] partner(float[] p) { for (float[] q : portals) if (q != p && q[2] == p[2] && q[3] != p[3]) return q; return null; }
+    void portalStep() {
+        if (portals.isEmpty()) return;
+        for (int i = portals.size() - 1; i >= 0; i--) { float[] p = portals.get(i); if (--p[4] <= 0) portals.remove(i); }
+        for (Robot r : robots) { if (r.portalCd > 0) { r.portalCd--; continue; } if (!r.alive() || r.caged != null || r.bubble != null || r.frozenT > 0) continue;
+            for (float[] p : portals) { float cy = r.py - r.h / 2f; if (Math.abs(r.px - p[0]) > PORTAL_RX || Math.abs(cy - p[1]) > PORTAL_RY) continue;
+                float[] q = partner(p); if (q == null) break;
+                int bx = Math.round(q[0]), by = Math.round(q[1] + r.h / 2f); boolean done = false;
+                int[] dys = {0, -6, 6, -12, 12, -20, 20}, dxs = {0, -10, 10, -20, 20};
+                for (int dx : dxs) { for (int dy : dys) if (r.fits(this, bx + dx, by + dy)) { fx(Fx.TELE, r.px, cy, 0, r.id); r.px = bx + dx; r.py = by + dy; r.rope = 0; r.slideT = 0; r.grounded = false; fx(Fx.TELE, r.px, r.py - r.h / 2f, 1, r.id); done = true; break; } if (done) break; }
+                r.portalCd = PORTAL_CD; break; } }
+        for (Shot s : shots) { if (s.portalCd > 0) { s.portalCd--; continue; } if (s.dead || s.wait > 0 || s.w.portal || s.iceT > 0 || s.w.cursor) continue;
+            if (s.w.pillar || s.w.tesla || s.w.hole || s.w.lavaFlow || s.w.spring || s.w.trap || s.w.wave || s.w.geyser || s.w.strike || s.w.quake || s.w.cube || s.w.iwall || s.w.hurricane || s.w.poison || s.w.cloud || s.w.sand || s.w.whirl && s.bPhase == 1 || s.w.tornado) continue;
+            for (float[] p : portals) { if (Math.abs(s.x - p[0]) > PORTAL_RX || Math.abs(s.y - p[1]) > PORTAL_RY) continue; float[] q = partner(p); if (q == null) break;
+                float sp = Math.max(.01f, (float) StrictMath.hypot(s.vx, s.vy)); s.x = q[0] + s.vx / sp * 6; s.y = q[1] + s.vy / sp * 6; s.portalCd = PORTAL_CD; fx(Fx.TELE, q[0], q[1], 1, s.owner); break; } }
+    }
     /** Hojitas de las lianas que quedaron como madera {x, y, nx, ny}: se dibujan mientras la madera donde nacen siga ahí. */
     public final ArrayList<float[]> leaves = new ArrayList<>();
     void leafStep() { if (tick % 20 != 0) return; for (int i = leaves.size() - 1; i >= 0; i--) { float[] l = leaves.get(i); if (t.at((int) l[0], (int) l[1]) != Terrain.WOOD) leaves.remove(i); } }
@@ -804,7 +847,7 @@ public final class World {
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
         sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { dmgElem = s.w.element; s.step(this); dmgElem = -1; if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
-        windPush(); iceWater(); sandMud(); leafStep(); fireIce(); iceSea(); if (!lavas.isEmpty() && anyIce && tick % 4 == 0) for (int[] l : lavas) meltIce(l[0], l[1] - 2, 6, true);
+        windPush(); iceWater(); sandMud(); leafStep(); portalStep(); for (Robot r : robots) if (r.alive() && r.staticT > 0) staticField(r); fireIce(); iceSea(); if (!lavas.isEmpty() && anyIce && tick % 4 == 0) for (int[] l : lavas) meltIce(l[0], l[1] - 2, 6, true);
         stepBurns(); if (!powders.isEmpty()) stepPowders(); if (!fogs.isEmpty()) stepFogs(); if (!muds.isEmpty()) stepMuds(); if (!lavas.isEmpty()) stepLavas();
         for (Robot r : robots) if (r.soakT > 0) r.soakT--;
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);

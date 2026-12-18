@@ -333,6 +333,53 @@ public final class Shot {
             if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, 4)) { g.run.hurtAt(g, f, w.dmg); x = ox - Math.signum(vx) * 14; teleport(g); return; } }
         if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) { dead = true; o.tpShot = null; }
     }
+    // ---------- WHIRLPOOL: viaja un momento y se queda girando WHIRL_LIFE cuadros
+    public static final int WHIRL_LIFE = 240, WHIRL_FLY = 24, WHIRL_TICK = 15; public static final float WHIRL_R = 110, WHIRL_CORE = 34; public int whirlAge;
+    void whirlMove(World g) {
+        if (bPhase == 0) {
+            boolean stop = age > WHIRL_FLY;
+            for (int k = 0; k < 2 && !stop; k++) { float ox = x, oy = y; x += vx / 2; y += vy / 2;
+                if (g.t.solid((int) x, (int) y)) { x = ox; y = oy; stop = true; }
+                for (Robot r : g.robots) if (r.alive() && r.id != owner && r.hits(x, y)) stop = true; }
+            if (stop) { bPhase = 1; whirlAge = 0; vx = vy = 0; while (g.t.solid((int) x, (int) y + 8) && y > 0) y -= 1; g.fx(Fx.SPLASH, x, y, 5, owner); }
+            return;
+        }
+        if (++whirlAge > WHIRL_LIFE) { dead = true; g.fx(Fx.WAVE, x, y, 30, owner).b = 0; return; }
+        for (Robot r : g.robots) { if (!r.alive() || r.id == owner || r.caged != null || r.bubble != null || r.whirl != null || r.frozenT > 0) continue;
+            float dx = x - r.px, dy = y - (r.py - r.h / 2f), d = (float) StrictMath.hypot(dx, dy); if (d > WHIRL_R || d < 1) continue;
+            if (d < WHIRL_CORE) { r.vx = r.vx * .55f + dx * .12f - dy / d * 1.2f; r.vy = r.vy * .55f + dy * .12f + dx / d * 1.2f - .4f; r.grounded = false; } // adentro lo atrapa girando en el centro
+            else { float k = 1 - d / WHIRL_R, p = .25f + .6f * k, tg = .1f + .25f * k; // afuera lo atrae (y lo hace girar un poco)
+                r.vx = Math.max(-5, Math.min(5, r.vx + dx / d * p - dy / d * tg)); r.vy = Math.max(-5, Math.min(5, r.vy + dy / d * p + dx / d * tg - .25f)); if (dy < -4) r.grounded = false; }
+            if (d < WHIRL_CORE) { r.douse(g); r.soak(g); if (whirlAge % WHIRL_TICK == 0) { float ovx = r.vx, ovy = r.vy; r.damage(g, w.dmg, 0, 0, owner, r.px, r.py - r.h / 2f); r.vx = ovx; r.vy = ovy; } } }
+        for (Shot o : g.shots) { if (o == this || o.dead || o.wait > 0 || o.iceT > 0 || o.sucked != null || o.w.whirl || o.w.cursor) continue;
+            if (o.w.pillar || o.w.tesla || o.w.hole || o.w.lavaFlow || o.w.spring || o.w.trap || o.w.wave || o.w.geyser || o.w.strike || o.w.quake || o.w.cube || o.w.iwall || o.w.boomer || o.w.hurricane || o.w.poison || o.w.cloud || o.w.sand || o.w.portal) continue;
+            float dx = x - o.x, dy = y - o.y, d = (float) StrictMath.hypot(dx, dy); if (d > WHIRL_R || d < 1) continue;
+            float k = 1 - d / WHIRL_R; o.vx += dx / d * .25f * k - dy / d * .45f * k; o.vy += dy / d * .25f * k + dx / d * .45f * k; } // los disparos giran alrededor
+        if (g.run != null) for (BaseRun.Foe f : g.run.foes) { if (!f.alive || f.bubble != null) continue; float dx = x - f.x, dy = y - (f.y - f.h / 2), d = (float) StrictMath.hypot(dx, dy); if (d > WHIRL_R) continue;
+            f.x += Math.signum(dx) * Math.min(1.2f, Math.abs(dx) * .3f); if (d < WHIRL_CORE + f.h / 2 && whirlAge % WHIRL_TICK == 0) g.run.hurtAt(g, f, w.dmg); }
+        if (whirlAge % 4 == 0) for (int i = 0; i < g.fires.size(); i++) { int[] f = g.fires.get(i); if (Math.abs(f[0] - x) < WHIRL_CORE + 10 && Math.abs(f[1] - y) < WHIRL_CORE + 10) g.fires.remove(i--); } // apaga la madera
+    }
+    // ---------- AIR CANNON: anillo de aire que empuja fuerte una vez a cada rival que atraviesa
+    public static final float AIR_R = 30, AIR_PUSH = 13;
+    void airMove(World g) {
+        float sp = Math.max(.01f, (float) StrictMath.hypot(vx, vy)), ux = vx / sp, uy = vy / sp;
+        for (int k = 0; k < 3; k++) { x += vx / 3; y += vy / 3; if (g.t.solid((int) x, (int) y)) { g.blow(this, x - ux * 10, y - uy * 10, ux * 30, uy * 30, 44, owner); g.fx(Fx.SMOKE, x, y, 1, owner); dead = true; return; } }
+        for (Robot r : g.robots) if (r.alive() && r.id != owner && (bHits & 1 << r.id) == 0 && Math.abs(r.px - x) < AIR_R + Robot.HW && r.py > y - AIR_R && r.py - r.h < y + AIR_R) {
+            bHits |= 1 << r.id; r.damage(g, w.dmg, ux * w.knock, uy * w.knock - 3, owner, x, y); r.vx = ux * AIR_PUSH + r.vx * .2f; r.vy = Math.min(r.vy, uy * AIR_PUSH - 4.5f); r.grounded = false; r.douse(g); }
+        g.blow(this, x, y, ux * 36, uy * 36, AIR_R + 8, owner); // y todo lo demás: disparos, niebla, arena, cajas, enemigos
+        if (life > 0 && --life == 0) { dead = true; g.fx(Fx.SMOKE, x, y, 0, owner); }
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    // ---------- PORTAL GUN: el disparo deja un portal donde choca (o donde se acaba)
+    void portalShotMove(World g) {
+        for (int k = 0; k < 2; k++) { float ox = x, oy = y; x += vx / 2; y += vy / 2;
+            if (g.t.solid((int) x, (int) y)) { float sp = Math.max(.01f, (float) StrictMath.hypot(vx, vy)); g.placePortal(owner, ox - vx / sp * 12, oy - vy / sp * 12); dead = true; return; }
+            for (Robot r : g.robots) if (r.alive() && r.id != owner && r.hits(x, y)) { g.placePortal(owner, ox, oy); dead = true; return; } }
+        if (life > 0 && --life == 0) { g.placePortal(owner, x, y); dead = true; return; }
+        if (x < 0 || y < 0 || x > g.t.W || y > g.t.H) dead = true;
+    }
+    /** Espera para volver a pasar por un portal (disparos). */
+    public int portalCd;
     /** Lleva al dueño al orbe: busca cerca un lugar donde quepa; si no hay, el orbe se apaga sin moverlo. */
     public void teleport(World g) {
         dead = true; Robot o = owner >= 0 && owner < g.robots.length ? g.robots[owner] : null; if (o == null) return; if (o.tpShot == this) o.tpShot = null;
@@ -458,6 +505,9 @@ public final class Shot {
         if (w.tesla) { teslaMove(g); return; }
         if (w.hole) { holeMove(g); return; }
         if (w.tele) { teleMove(g); return; }
+        if (w.whirl) { whirlMove(g); return; }
+        if (w.airRing) { airMove(g); return; }
+        if (w.portal) { portalShotMove(g); return; }
         if (w.sand) { sandMove(g); return; }
         if (w.spring) { springMove(g); return; }
         if (w.feather) { if (age == 1) ang = vy * 4 + (x % 3); vy = (float) StrictMath.sin(age * .22f + ang) * 2.2f + .3f; } // la pluma planea ondulando
@@ -653,6 +703,7 @@ public final class Shot {
         if (w.lasso) { r.lasso(g, owner); dead = true; return true; }
         if (w.ice) { r.chill(g, owner); dead = true; return true; } // brisa helada: enfría; mucho rato seguido, lo congela
         if (w.punch) { r.launch(g, vx > 0 ? 1 : -1, owner, w.dmg); dead = true; return true; } // Cannon Punch: lo lanza en el sentido del golpe
+        if (w.look == Wpn.FWSPARK) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -.3f, owner, x, y); g.fx(Fx.FIRE, x, y, 0, owner); dead = true; return true; } // chispa de color: se apaga al quemar
         if (w.radius > 0) { explode(g); return true; }
         float s = Math.max(1, (float) StrictMath.hypot(vx, vy)), k = Math.max(w.knock, s * .05f); // lo rápido empuja un poco
         r.damage(g, w.dmg, vx / s * k, vy / s * k - .15f, owner, x, y);
