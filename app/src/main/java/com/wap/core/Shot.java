@@ -531,7 +531,7 @@ public final class Shot {
     private void droneMove(World g) {
         Robot o = g.robots[owner];
         if (w.cursor) { cursorMove(g, o); return; }
-        if (w.seeker || w.aqua || w.breeze) { tongueMove(g, o); return; }
+        if (w.seeker || w.aqua || w.breeze || w.vine) { tongueMove(g, o); return; }
         if (o.droneShot != this || !o.alive()) { explode(g); return; } // sin piloto, explota
         int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
         if (dx != 0 || dy != 0) {
@@ -565,12 +565,13 @@ public final class Shot {
     /** SEEKER FLAMER y ACUA BENDER: se manejan como el dron (la cruceta gira, B termina), pero no explotan: pasan a través de los rivales pegándoles
      *  cada TONGUE_HIT cuadros. La lengua quema y prende la madera; el cuerpo de agua empuja fuerte, moja y apaga. Al chocar con una pared se deshacen. */
     private void tongueMove(World g, Robot o) {
-        if (trail == null) { trail = new float[TRAIL * 2]; hitCd = new int[g.robots.length]; }
+        if (trail == null) { trail = new float[TRAIL * 2]; hitCd = new int[g.robots.length]; if (w.vine) vineStart(g, o); }
         if (o.droneShot != this || !o.alive()) { fade(g); return; }
         int in = ctl, dx = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), dy = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
         if (dx != 0 || dy != 0) { float d = (float) StrictMath.atan2(dy, dx) - ang; while (d > 3.14159265f) d -= 6.2831853f; while (d < -3.14159265f) d += 6.2831853f; ang += Math.max(-TONGUE_TURN, Math.min(TONGUE_TURN, d)); }
         if (w.seeker && g.wet(y)) { g.evaporate(x, y, owner); fade(g); return; } // la lengua se apaga en el agua
-        if (w.breeze && g.wet(y)) { g.freezeSea(x, BREEZE_SEA); fade(g); return; } // la brisa congela el agua que toca
+        if (w.breeze && g.wet(y)) { g.freezeSea(x, BREEZE_SEA); fade(g); return; }
+        if (w.vine && age % 2 == 0) vineAdd(x, y); // la brisa congela el agua que toca
         float c = (float) StrictMath.cos(ang), sn = (float) StrictMath.sin(ang), sp = w.speed * (w.aqua && g.wet(y) ? 1.3f : 1);
         vx = c * sp; vy = sn * sp;
         if ((in & Input.B) != 0 && (ctlPrev & Input.B) == 0 && age > 6) { fade(g); return; }
@@ -582,15 +583,17 @@ public final class Shot {
             if (g.t.solid((int) x, (int) y)) { x -= vx / n; y -= vy / n;
                 if (w.seeker) { g.igniteWood(x + c * 4, y + sn * 4, 8); explode(g); return; } // revienta como el NAPALM
                 if (w.breeze) { iceWallAt(g, x - c * (WALL_W / 2f + 2), y - sn * 4); fade(g); return; } // contra lo sólido: muro de hielo
+                if (w.vine) { vineAdd(x, y); fade(g); return; } // la liana se pega a lo sólido y queda
                 g.hitProp(x + c * 3, y + sn * 3, w.dmg * 3, vx, vy); fade(g); return; }
             float pad = w.aqua ? 16 : 6; // el cuerpo de agua es más grande
             for (Robot r : g.robots) if (r.alive() && r.id != owner && hitCd[r.id] == 0 && Math.abs(r.px - x) < Robot.HW + pad && y > r.py - r.h - pad && y < r.py + pad) {
                 hitCd[r.id] = TONGUE_HIT;
                 if (w.seeker) { g.burnChance(r, owner, .5f); explode(g); return; } // revienta como el NAPALM
                 if (w.breeze) { r.chill(g, owner); g.fx(Fx.ICE, r.px, r.py - r.h / 2f, 1, owner); fade(g); return; } // lo congela
+                if (w.vine) { hitCd[r.id] = 60; r.launch(g, c >= 0 ? 1 : -1, owner, w.dmg); g.fx(Fx.STOMP, x, y, 1, owner); continue; } // la liana lo saca volando y sigue creciendo
                 r.douse(g); r.launch(g, c >= 0 ? 1 : -1, owner, w.dmg); r.soak(g); fade(g); return; // el cuerpo de agua revienta en gotas y lo lanza, como las otras armas de agua
             }
-            if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, w.aqua ? 14 : 6)) { if (w.seeker) { explode(g); return; } if (w.breeze) { g.run.freeze(g, f); fade(g); return; } g.run.hurtAt(g, f, w.dmg); fade(g); return; }
+            if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive && f.hit(x, y, w.aqua ? 14 : 6)) { if (w.seeker) { explode(g); return; } if (w.breeze) { g.run.freeze(g, f); fade(g); return; } if (w.vine) { if (age % 20 == 0) g.run.hurtAt(g, f, w.dmg); continue; } g.run.hurtAt(g, f, w.dmg); fade(g); return; }
         }
         if (w.seeker && age % 3 == 0) g.fx(Fx.SMOKE, x - c * 6, y - sn * 6, 1, 0);
         if (w.breeze && age % 5 == 0) for (int k = 0; k < g.fires.size(); k++) { int[] f = g.fires.get(k); if (Math.abs(f[0] - x) < 22 && Math.abs(f[1] - y) < 22) g.fires.remove(k--); } // la brisa helada apaga la madera
@@ -602,7 +605,17 @@ public final class Shot {
         if (dead) return; dead = true;
         if (w.seeker) { g.fx(Fx.FIRE, x, y, 1, owner); g.igniteWood(x, y, 10); }
         else if (w.breeze) { g.fx(Fx.ICE, x, y, 2, owner); g.fx(Fx.STEAM, x, y, 0, owner); }
+        else if (w.vine) { vineAdd(x, y); g.vineWood(this); g.fx(Fx.CRUMBLE, x, y, 6, owner).b = 6; }
         else { int dr = vx < 0 ? -1 : 1; g.fx(Fx.WAVE, x, y, 60, owner).b = dr; g.fx(Fx.WAVE, x, y - 8, 40, owner).b = -dr; for (int k = 0; k < 3; k++) { g.fx(Fx.SPLASH, x + (k - 1) * 10, y + 4, 8, owner); g.fx(Fx.JET, x, y + (k - 1) * 8, 1, owner).b = k == 1 ? -dr : dr; } for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
+    }
+    /** MOTHER EARTH: el camino de la liana (puntos cada 2 cuadros), su grosor y dónde nace: en el suelo frente al personaje, creciendo hacia arriba. */
+    public float[] vine; public int vineN; public static final int VINE_W = 3, VINE_MAX = 400;
+    void vineAdd(float px, float py) { if (vine == null) vine = new float[VINE_MAX * 2]; if (vineN >= VINE_MAX) return; if (vineN > 0 && Math.abs(vine[2 * vineN - 2] - px) + Math.abs(vine[2 * vineN - 1] - py) < 2) return; vine[2 * vineN] = px; vine[2 * vineN + 1] = py; vineN++; }
+    void vineStart(World g, Robot o) {
+        int gx = (int) (o.px + o.facing * 30), gy = (int) o.py - 6, n = 0;
+        while (n < 160 && !g.t.solid(gx, gy + 1)) { gy++; n++; }
+        if (g.t.solid(gx, gy)) while (gy > 0 && g.t.solid(gx, gy)) gy--;
+        x = gx; y = gy; ang = -1.5708f; vineAdd(x, y + 4); vineAdd(x, y); g.fx(Fx.CRUMBLE, x, y, 6, owner).b = 6;
     }
     /** ICE BRICE: radio de agua del nivel que congela. */
     public static final int BREEZE_SEA = 22;

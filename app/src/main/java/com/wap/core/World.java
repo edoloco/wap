@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 53;
+    public static final int RULES = 54;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -720,6 +720,40 @@ public final class World {
             else if (s.w.geyser && s.bPhase == 2 && Math.abs(s.x - x) < 16 && y < s.y + 2 && y > s.y - Shot.GEY_H) { s.dead = true; any = true; fx(Fx.STEAM, s.x, y, 1, by); } }
         if (wet(y)) { fx(Fx.STEAM, x, water, 1, by); fx(Fx.STEAM, x + 20, water, 1, by); } // el agua grande del escenario no cambia de nivel: solo echa vapor
         if (any) fx(Fx.SOAK, x, y, 1, by);
+    }
+    /** FLAME FLY: las dos lenguas de fuego que giran queman lo que tocan (radio FLY_R), prenden la madera y derriten el hielo. */
+    public static final float FLY_R = 30;
+    public void flyBurn(Robot r) {
+        float cx = r.px, cy = r.py - 16;
+        for (Robot o : robots) if (o != r && o.alive() && !r.ally(o) && Math.abs(o.px - cx) < FLY_R + Robot.HW && o.py > cy - FLY_R && o.py - o.h < cy + FLY_R) { o.damage(this, r.flyW == null ? 3 : r.flyW.dmg, Math.signum(o.px - cx) * 1.5f, -1, r.id, o.px, o.py - o.h / 2f); burnChance(o, r.id, .3f); }
+        if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.hit(cx, cy, FLY_R)) run.hurtAt(this, f, 3);
+        igniteWood(cx - FLY_R * .8f, cy, 8); igniteWood(cx + FLY_R * .8f, cy, 8);
+        if (anyIce) meltIce(cx, cy, (int) FLY_R, true);
+        hitDrone(cx, cy, FLY_R, r.id);
+    }
+    /** FLAME FLY al acabarse: una onda de fuego en círculo, hecha de llamas del FLAMER. */
+    public static final int RING_N = 28;
+    public void fireRing(float x, float y, int owner) {
+        Wpn fl = Wpn.ALL[Wpn.index("FLAMER")];
+        for (int k = 0; k < RING_N; k++) { float a = k * 6.2831853f / RING_N, c = (float) StrictMath.cos(a), s = (float) StrictMath.sin(a);
+            for (int j = 0; j < 2; j++) { Shot sh = spawn(fl, owner, x + c * (8 + j * 6), y + s * (8 + j * 6), c * (4.2f + j * 1.4f), s * (4.2f + j * 1.4f)); if (sh != null) sh.life = 34 + j * 6; } }
+        fx(Fx.FIRE, x, y, 1, owner); fx(Fx.SMOKE, x, y, 1, owner);
+    }
+    /** MOTHER EARTH: la liana queda en el escenario como madera verde (con hojas de adorno), salvo donde hay alguien o ya hay terreno. */
+    public void vineWood(Shot s) {
+        if (t.tex == null || t.locked || s.vineN < 2) return;
+        int minx = Integer.MAX_VALUE, miny = minx, maxx = Integer.MIN_VALUE, maxy = maxx;
+        for (int i = 0; i + 1 < s.vineN; i++) { float x0 = s.vine[2 * i], y0 = s.vine[2 * i + 1], x1 = s.vine[2 * i + 2], y1 = s.vine[2 * i + 3]; float d = (float) StrictMath.hypot(x1 - x0, y1 - y0); int n = Math.max(1, (int) d);
+            for (int j = 0; j <= n; j++) { float cx = x0 + (x1 - x0) * j / n, cy = y0 + (y1 - y0) * j / n;
+                for (int yy = (int) cy - Shot.VINE_W; yy <= cy + Shot.VINE_W; yy++) for (int xx = (int) cx - Shot.VINE_W; xx <= cx + Shot.VINE_W; xx++) {
+                    if ((xx - cx) * (xx - cx) + (yy - cy) * (yy - cy) > Shot.VINE_W * Shot.VINE_W || xx < 0 || yy < 0 || xx >= t.W || yy >= t.H) continue;
+                    int k = t.at(xx, yy); if (k != 0 && k != Terrain.DEBRIS && k != Terrain.DECOR) continue;
+                    boolean body = false; for (Robot o : robots) if (o.alive() && o.hits(xx, yy)) { body = true; break; } if (body) continue;
+                    float j2 = Pillar.jag(xx / 2, yy / 2); t.set(xx, yy, Terrain.WOOD); t.tex[yy * t.W + xx] = j2 < .4f ? 0xFF3E7A2A : j2 < .8f ? 0xFF4F9134 : 0xFF2F6420;
+                    minx = Math.min(minx, xx); maxx = Math.max(maxx, xx); miny = Math.min(miny, yy); maxy = Math.max(maxy, yy); } } }
+        for (int i = 3; i < s.vineN; i += 5) { float x = s.vine[2 * i], y = s.vine[2 * i + 1]; int side = i / 5 % 2 == 0 ? 1 : -1; // hojitas de adorno (no son sólidas)
+            for (int ly = -2; ly <= 2; ly++) for (int lx = 0; lx <= 5; lx++) { int xx = (int) x + side * (Shot.VINE_W + lx), yy = (int) y + ly - lx / 2; if (Math.abs(ly) > 2 - lx / 3 || xx < 0 || yy < 0 || xx >= t.W || yy >= t.H || t.at(xx, yy) != 0) continue; t.set(xx, yy, Terrain.DECOR); t.tex[yy * t.W + xx] = lx > 3 ? 0xFF7CC94A : 0xFF5FAE3A; } }
+        if (minx <= maxx) t.markArea(minx - 10, miny - 10, maxx + 10, maxy + 10);
     }
     /** ROCK PILAR: el pilar sale del suelo bajo la X (o de la superficie, si la X quedó dentro de la tierra), del color de esa plataforma. */
     public static final int XPILAR_W = 34, XPILAR_H = 100;

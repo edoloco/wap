@@ -583,6 +583,7 @@ public final class Renderer {
         for (int[] p : w.powders) { float k = 1 - p[2] / (float) World.POWDER_LIFE; g.glow(p[0], p[1] - 8, World.POWDER_R * (1.1f - .3f * k), alpha(0xFFE8F6FF, .55f * k)); } // polvo que congela
         for (int[] l : w.lavas) { float k = 1 - Math.max(0, (l[2] - (World.LAVA_LIFE - 80)) / 80f); if (k > 0 && (l[0] + l[1]) % 3 == 0) g.glow(l[0], l[1] - 2, 9 + (float) Math.sin(l[2] * .2f + l[0]) * 1.5f, alpha(0xFFFF6A10, .55f * k)); }
         for (Robot o : w.robots) if (o.alive() && o.whipT > 0) whip(g, o, w.tick);
+        for (Robot o : w.robots) if (o.alive() && o.flyT > 0) flyFlames(g, o, w.tick); // FLAME FLY
         for (int[] f : w.fires) tongue(g, f[0], f[1] + 3, Math.min(4, 2 + f[2] / 25f) - (float) Math.sin(f[2] * .2f + f[0]) * .4f, f[2], f[0] * 7 + f[1], .5f); // madera ardiendo
         for (int i = 0; i < w.robots.length; i++) { Robot o = w.robots[i]; if (o.burnT > 0 && o.alive()) for (int q = 0; q < 3; q++) { int a = w.tick + q * 9; tongue(g, o.px - 7 + q * 7, o.py - o.h * (.35f + .25f * (q % 2)), 2.2f + .8f * (float) Math.sin(a * .25f), a, i * 31 + q, .55f); } } // QUEMADO: llamitas encima
         for (P p : ps) {
@@ -970,6 +971,27 @@ public final class Renderer {
         for (int i = 0; i < 4; i++) { float a = t * .05f + i * 1.6f, rr = R * (.15f + .13f * i); g.circle(s.x + (float) Math.cos(a) * rr, s.y + (float) Math.sin(a * 1.3f) * rr, 1.5f, 0x88D0EEFF, 0, 0); } // burbujitas
         if (s.trail != null) for (int i = 6; i < s.trailN; i += 2) { float kk = i / (float) Shot.TRAIL; g.circle(s.trail[2 * i] + (float) Math.sin(i * 2.1f + t * .2f) * 4, s.trail[2 * i + 1] + kk * 6, 1.6f * (1 - kk) + .5f, alpha(0xFF9FD4FF, .8f * (1 - kk)), 0, 0); } // gotitas que deja atrás
     }
+    /** FLAME FLY: dos lenguas de fuego (las llamas del FLAMER) a los lados, girando con el personaje como hélices. */
+    void flyFlames(Gfx g, Robot o, int tick) {
+        float cx = o.px, cy = o.py - 16, a0 = tick * .32f * o.facing, fade = Math.min(1, o.flyT / 20f);
+        for (int side = 0; side < 2; side++) for (int k = 12; k >= 0; k--) { float kk = 1 - k / 13f, a = a0 + side * 3.1416f - k * .15f * o.facing, r = 12 + k * 2.1f;
+            float x = cx + (float) Math.cos(a) * r, y = cy + (float) Math.sin(a) * r - (1 - kk) * 3;
+            g.glow(x, y, 4 + 9 * (1 - kk * .5f), alpha(kk > .6f ? 0xFFFFD040 : 0xFFFF6A10, .9f * fade * Math.min(1, kk * 2.5f))); }
+        g.glow(cx, cy, 26, alpha(0xFFFF7A1A, .25f * fade));
+    }
+    /** MOTHER EARTH: liana verde que crece por su camino, con hojitas a los lados y un brote en la punta. */
+    void vine(Gfx g, Shot s) {
+        if (s.vine == null || s.vineN < 1) return; int n = s.vineN; float[] v = s.vine;
+        for (int i = 0; i + 1 < n; i++) g.line(v[2 * i], v[2 * i + 1], v[2 * i + 2], v[2 * i + 3], 0xFF1F4A16, Shot.VINE_W * 2 + 2.4f);
+        for (int i = 0; i + 1 < n; i++) g.line(v[2 * i], v[2 * i + 1], v[2 * i + 2], v[2 * i + 3], i % 4 < 2 ? 0xFF4F9134 : 0xFF3E7A2A, Shot.VINE_W * 2);
+        if (n > 0) g.line(v[2 * n - 2], v[2 * n - 1], s.x, s.y, 0xFF4F9134, Shot.VINE_W * 2);
+        for (int i = 3; i < n; i += 5) { int i0 = Math.max(0, i - 1); float x = v[2 * i], y = v[2 * i + 1], tx = x - v[2 * i0], ty = y - v[2 * i0 + 1], tn = Math.max(.01f, (float) Math.hypot(tx, ty)), nx = -ty / tn, ny = tx / tn;
+            int side = i / 5 % 2 == 0 ? 1 : -1; float lx = x + nx * side * (Shot.VINE_W + 4), ly = y + ny * side * (Shot.VINE_W + 4), sw = (float) Math.sin(s.age * .15f + i) * 1.2f;
+            g.line(x, y, lx, ly, 0xFF2F6420, 1.2f); g.poly(ellipseRot(lx + nx * side * 3 + sw, ly + ny * side * 3, 4.6f, 2.4f, (float) Math.atan2(ny * side, nx * side)), 0xFF6CC04A, 0xFF2F6420, .8f); }
+        float a = s.ang; g.poly(ellipseRot(s.x, s.y, 5.5f, 4, a), 0xFF7CC94A, 0xFF1F4A16, 1); g.circle(s.x + (float) Math.cos(a) * 3, s.y + (float) Math.sin(a) * 3, 1.6f, 0xFFB8E87A, 0, 0);
+    }
+    static float[] ellipseRot(float x, float y, float rx, float ry, float a) { int n = 10; float[] p = new float[n * 2]; float c = (float) Math.cos(a), s = (float) Math.sin(a);
+        for (int i = 0; i < n; i++) { float t = i * 6.2832f / n, ex = (float) Math.cos(t) * rx, ey = (float) Math.sin(t) * ry; p[2 * i] = x + ex * c - ey * s; p[2 * i + 1] = y + ex * s + ey * c; } return p; }
     /** ICE BRICE: brisa helada de partículas blancas y celestes que siguen su recorrido. */
     void iceBreeze(Gfx g, Shot s) {
         int n = s.trail == null ? 0 : s.trailN; int t = s.age;
@@ -1244,6 +1266,7 @@ public final class Renderer {
             case Wpn.DRONE: drone(g, s); break;
             case Wpn.SEEKER: break; // todo es luz (seekerFlame)
             case Wpn.ICEB: iceBreeze(g, s); break;
+            case Wpn.VINE: vine(g, s); break;
             case Wpn.AQUA: break; // se dibuja encima de los personajes, como el POISON WATER
             case Wpn.XPILAR: break; // la X se dibuja aparte (solo para su dueño)
             case Wpn.MISSILE: g.save(); g.translate(s.x, s.y); g.rotate(a); g.poly(new float[]{-3.5f,-1, 1.5f,-1, 3.5f,0, 1.5f,1, -3.5f,1}, 0xFFD8D8E0, 0x99000000, .5f); g.restore(); break;
