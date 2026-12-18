@@ -245,14 +245,17 @@ public final class RobotArt {
     }
     public static void draw(Gfx g, View v, Robot r, int color) {
         if (r.invuln > 0 && r.invuln < 80 && r.invuln / 4 % 2 == 0) return;
-        g.save(); g.translate(r.px, r.py);
+        boolean shock = r.zapT > 0 || r.voltT > 0; float jx = 0, jy = 0;
+        if (shock) { int q = v.clock * 7919 + r.id * 131; jx = ((q >>> 3) % 5 - 2) * .9f; jy = ((q >>> 7) % 3 - 1) * .7f; } // electrocutado o cargando el VOLT RUSH: vibra
+        g.save(); g.translate(r.px + jx, r.py + jy);
         if (r.thrownT > 0) { g.translate(0, -24); g.rotate(-r.facing * (v.clock / 3) * .785f); g.translate(0, 24); } // va girando por el aire
         g.scale(r.facing, 1);
         float ch = r.chargeLevel(); int col = v.flash > 0 ? 0xFFFFD040 : color;
         if (ch > 0) { boolean full = ch >= 1; int rate = full ? 4 : ch > .5f ? 6 : 10; if (v.clock / rate % 2 == 0) col = full ? 0xFFFFF27A : mix(color); }
         drawPose(g, v, r.armor, col, r.py);
         g.restore();
-        if (r.stunT > 0) for (int k = 0; k < 3; k++) { // estrellas de aturdido
+        if (shock) zapArcs(g, v, r);
+        if (r.stunT > 0 && r.zapT == 0) for (int k = 0; k < 3; k++) { // estrellas de aturdido (pisotón); lo eléctrico deja ELECTROCUTADO
             double a = (v.clock / 4) * .5 + k * 2.09; int x = Math.round(r.px + (float) Math.cos(a) * 9), y = Math.round(r.py - 57 + (float) Math.sin(a) * 2.5f);
             g.rect(x - 1, y, 3, 1, 0xFFFFE23A); g.rect(x, y - 1, 1, 3, 0xFFFFE23A);
         }
@@ -310,6 +313,15 @@ public final class RobotArt {
         if ((ar >> Robot.SH_B & 1) != 0) { g.layer("hombro_cercano"); shoulder(g, nx - sp * .8f, ny, 3.6f, c); g.endLayer(); }
         if (exportAll && v.open) { float d = UA + FA + 5; g.layer("punto_disparo"); g.circle(nx + (float) Math.cos(Math.toRadians(v.a1)) * d, ny + (float) Math.sin(Math.toRadians(v.a1)) * d, 1.2f, 0xFF00E5FF, 0, 0); g.endLayer(); }
         if (v.shotT > 0 && v.open) { float d = UA + FA + 7; muzzle(g, nx + (float) Math.cos(Math.toRadians(v.a1)) * d, ny + (float) Math.sin(Math.toRadians(v.a1)) * d, 2 - (v.shotT - 1) / 4); }
+    }
+    /** ELECTROCUTADO: rayos que recorren el cuerpo (cambian cada 2 cuadros), amarillos con el centro blanco. */
+    static void zapArcs(Gfx g, View v, Robot r) {
+        int f = v.clock / 2, n = r.voltT > 0 ? 4 : 3;
+        for (int k = 0; k < n; k++) { int h = (f * 73 + k * 151 + r.id * 977) * 2654435 >>> 5;
+            float x = r.px - 10 + (h & 15) * 1.3f, y = r.py - 52 + (h >> 4 & 7) * 2; int seg = 5; float[] p = new float[(seg + 1) * 2]; p[0] = x; p[1] = y;
+            for (int i = 1; i <= seg; i++) { int q = h >>> (i * 3) ^ i * 2971; x += ((q & 7) - 3.5f) * 2.4f; y += 6 + (q >> 3 & 3) * 2.5f; x = Math.max(r.px - 13, Math.min(r.px + 13, x)); p[2 * i] = x; p[2 * i + 1] = Math.min(r.py - 2, y); }
+            for (int i = 0; i < seg; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], 0xEEFFE23A, 2.2f);
+            for (int i = 0; i < seg; i++) g.line(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], 0xFFFFFFFF, .8f); }
     }
     /** Doble salto: se enrolla como un chanchito de tierra, con el caparazón del color del traje. */
     private static void drawBall(Gfx g, View v, int ar, int c) {

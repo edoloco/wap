@@ -43,7 +43,7 @@ public final class Wpn {
     /** SEEKER FLAMER (lengua de fuego) y ACUA BENDER (cuerpo de agua): se manejan como el dron. ROCK PILAR: una X que solo ve quien la maneja; con A levanta un pilar. */
     public boolean seeker, aqua, cursor, breeze;
     /** FLAME FLY: vuelas girando con dos lenguas de fuego. MOTHER EARTH: liana que manejas como el dron y que queda como madera. */
-    public boolean fly, vine;
+    public boolean fly, vine, volt;
     /** RIFLE: mira láser roja (se dibuja mientras es el arma en uso o al apuntar con X). */
     public boolean sight;
     public Wpn splinter; public int nSplinter, dropEvery, hops, addDirt, trigger, maxBounce, stagger, boomStyle; public float angle;
@@ -165,6 +165,7 @@ public final class Wpn {
             new Wpn("ICE BRICE", "Brisa helada que manejas como el dron: congela a quien toca y el agua; contra una pared levanta un muro de hielo").mag(1, 30, 240).shot(1, 0, 5.5f).hit(0, 0, 0).fuse(210).look(ICEB),
             new Wpn("FLAME FLY", "Te quedas girando en el aire con dos lenguas de fuego que te hacen volar un rato; al acabarse suelta una onda de fuego").mag(1, 30, 320).shot(1, 0, 0).hit(3, 0, 0).look(FLAME),
             new Wpn("MOTHER EARTH", "Del suelo sale una liana con hojas que manejas: lanza a quien toca y al final queda como madera en el escenario").mag(1, 30, 260).shot(1, 0, 6).hit(16, 0, 0).fuse(120).look(VINE),
+            new Wpn("VOLT RUSH", "Vibras cargando electricidad y sales disparado hacia donde apuntes, atravesando y electrocutando a los rivales").mag(1, 30, 150).shot(1, 0, 0).hit(14, 0, 0).look(BULLET),
             new Wpn("ROCK PILAR", "Aparece una X que solo tú ves; muévela y con A levanta ahí un pilar de tierra que lanza a quien toca").mag(1, 30, 200).shot(1, 0, 6).hit(18, 0, 2.2f).fuse(360).look(XPILAR),
         };
         for (Wpn w : ALL) {
@@ -174,7 +175,7 @@ public final class Wpn {
                 case "FREEZEE FLOW": case "ICE BRICE": case "SNOWBALL": case "ICE SHOTTER": case "ICE SPIKES": case "ICE THROW": case "ICE WALL": w.element = E_ICE; break;
                 case "GROUND BENDER": case "ROCK PILAR": case "MOTHER EARTH": case "SPIKEBALLS": case "GRASSHOPPER": case "EARTHQUAKE": case "SAND STORM": case "MUD BALL": case "BOULDER": w.element = E_EARTH; break;
                 case "FAN": case "TORNADO GUN": case "HURRICANE": case "GUST DASH": case "VACUUM": case "FEATHER BLADES": w.element = E_WIND; break;
-                case "ELECTRIC THUNDER": case "CRACKLER": case "ELECTRIC SPARK": case "THUNDERBOLT": case "ELECTRIC ARC": case "MAGNET": case "TESLA COIL": case "CHAIN LIGHTNING": w.element = E_ELEC; break;
+                case "ELECTRIC THUNDER": case "VOLT RUSH": case "CRACKLER": case "ELECTRIC SPARK": case "THUNDERBOLT": case "ELECTRIC ARC": case "MAGNET": case "TESLA COIL": case "CHAIN LIGHTNING": w.element = E_ELEC; break;
                 case "PLASMA GUN": case "PLASMA CANNON": case "LASER": case "BOUNCY LASER": case "DEATH RAY": case "ZIMM": case "PROTON RAY": case "ROBOT TRAP": case "HELLRAIDER": case "PLASMA BOOMERANG": case "TOXIC FOG": case "BLACK HOLE BOMB": case "TELEPORT ORB": w.element = E_PLASMA; break;
                 default: w.element = E_NORMAL;
             }
@@ -238,6 +239,7 @@ public final class Wpn {
             if (w.name.equals("ACUA BENDER")) { w.drone = true; w.aqua = true; }
             if (w.name.equals("ICE BRICE")) { w.drone = true; w.breeze = true; }
             if (w.name.equals("FLAME FLY")) w.fly = true;
+            if (w.name.equals("VOLT RUSH")) w.volt = true;
             if (w.name.equals("MOTHER EARTH")) { w.drone = true; w.vine = true; w.light = false; }
             if (w.name.equals("ROCK PILAR")) { w.drone = true; w.cursor = true; w.light = false; }
         }

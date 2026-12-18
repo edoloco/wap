@@ -261,7 +261,7 @@ public final class Shot {
         if (g.run != null) for (BaseRun.Foe f : g.run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - tx, fy - ty); if (d < best && g.sight(tx, ty, f.x, fy)) { best = d; tf = f; tr = null; } }
         if (tr == null && tf == null) return;
         float ex = tr != null ? tr.px : tf.x, ey = tr != null ? tr.py - tr.h / 2f : (tf.y + tf.top()) / 2f;
-        if (tr != null) { float ovx = tr.vx, ovy = tr.vy; tr.damage(g, w.dmg, 0, 0, owner, ex, ey); tr.vx = ovx; tr.vy = ovy; tr.knockT = 0; tr.stunT = Math.max(tr.stunT, Robot.BOLT_STUN / 2); } // aturde sin empujar: sigue a su alcance
+        if (tr != null) { float ovx = tr.vx, ovy = tr.vy; tr.damage(g, w.dmg, 0, 0, owner, ex, ey); tr.vx = ovx; tr.vy = ovy; tr.knockT = 0; tr.zap(Robot.ZAP_T / 2); } // aturde sin empujar: sigue a su alcance
         else { g.run.hurtAt(g, tf, w.dmg); tf.stunT = Math.max(tf.stunT, Robot.BOLT_STUN / 2); }
         Fx f = g.fx(Fx.ARC, tx, ty, 2, owner); f.c = ex; f.d = ey; f.b = 1;
     }
@@ -609,7 +609,7 @@ public final class Shot {
         else { int dr = vx < 0 ? -1 : 1; g.fx(Fx.WAVE, x, y, 60, owner).b = dr; g.fx(Fx.WAVE, x, y - 8, 40, owner).b = -dr; for (int k = 0; k < 3; k++) { g.fx(Fx.SPLASH, x + (k - 1) * 10, y + 4, 8, owner); g.fx(Fx.JET, x, y + (k - 1) * 8, 1, owner).b = k == 1 ? -dr : dr; } for (Robot r : g.robots) if (r.alive() && Math.abs(r.px - x) < 30 && Math.abs(r.py - r.h / 2f - y) < 34) { r.douse(g); if (r.id != owner) r.soak(g); } }
     }
     /** MOTHER EARTH: el camino de la liana (puntos cada 2 cuadros), su grosor y dónde nace: en el suelo frente al personaje, creciendo hacia arriba. */
-    public float[] vine; public int vineN; public static final int VINE_W = 3, VINE_MAX = 400;
+    public float[] vine; public int vineN; public static final int VINE_W = 3, VINE_MAX = 400, LEAF_EVERY = 4;
     void vineAdd(float px, float py) { if (vine == null) vine = new float[VINE_MAX * 2]; if (vineN >= VINE_MAX) return; if (vineN > 0 && Math.abs(vine[2 * vineN - 2] - px) + Math.abs(vine[2 * vineN - 1] - py) < 2) return; vine[2 * vineN] = px; vine[2 * vineN + 1] = py; vineN++; }
     void vineStart(World g, Robot o) {
         int gx = (int) (o.px + o.facing * 30), gy = (int) o.py - 6, n = 0;
@@ -646,9 +646,9 @@ public final class Shot {
         if (w.lava) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); g.burnChance(r, owner, .6f); x = r.px; y = r.py - 4; lavaPour(g); dead = true; return true; }
         if (w.rock) { r.damage(g, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -1, owner, x, y); g.fx(Fx.ROCKS, x, y, size, owner); dead = true; return true; }
         if (w.needle) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, 1, owner, x, y); g.frostPowder(x, y, owner); dead = true; return true; } // de lleno: 100
-        if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
+        if (w.zap) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.zap(Robot.ZAP_T); x -= Math.signum(vx) * 6; int n0 = g.shots.size(); explode(g); for (int i = n0; i < g.shots.size(); i++) g.shots.get(i).skip = r.id; g.fx(Fx.ZAP, x, y, 1, owner); return true; } // de lleno: 100 y suelta chispas
         if (w.stun > 0 && r.sparkImm > 0) { dead = true; return true; } // de las chispas, una por vez
-        if (w.stun > 0) { r.sparkImm = 20; r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); r.stunT = Math.max(r.stunT, w.stun); g.fx(Fx.ZAP, x, y, 2, owner); dead = true; return true; } // chispa: aturde
+        if (w.stun > 0) { r.sparkImm = 20; r.damage(g, w.dmg, Math.signum(vx) * w.knock, -1, owner, x, y); if (w.element == Wpn.E_ELEC) r.zap(Math.max(w.stun, Robot.ZAP_T)); else r.stunT = Math.max(r.stunT, w.stun); g.fx(Fx.ZAP, x, y, 2, owner); dead = true; return true; } // chispa: aturde
         if (w.shard) { r.damage(g, w.dmg, Math.signum(vx) * w.knock, -.5f, owner, x, y); r.iceShard(g, owner); g.fx(Fx.ICE, x, y, 3, owner); dead = true; return true; } // ICE SHOTTER: con 3 se congela
         if (w.lasso) { r.lasso(g, owner); dead = true; return true; }
         if (w.ice) { r.chill(g, owner); dead = true; return true; } // brisa helada: enfría; mucho rato seguido, lo congela

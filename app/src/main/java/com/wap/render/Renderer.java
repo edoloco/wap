@@ -563,6 +563,7 @@ public final class Renderer {
         for (Shot s : w.shots) if (s.w.bubble && !s.dead) { boolean sk = s.sucked != null; if (sk) { float k = Math.max(.05f, s.suckR / s.suckR0); g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); } bubble(g, s, w); if (sk) g.restore(); } // las burbujas van delante de quien atrapan
         for (Robot o : w.robots) if (o.caged != null && o.alive()) cage(g, o, w.tick); // ROBOT TRAP: esfera de energía alrededor del atrapado
         for (Shot s : w.shots) if (s.w.poison && !s.dead && s.iceT == 0) { boolean sk = s.sucked != null; if (sk) { float k = Math.max(.05f, s.suckR / s.suckR0); g.save(); g.translate(s.x, s.y); g.scale(k, k); g.translate(-s.x, -s.y); } poisonBlob(g, s); if (sk) g.restore(); } // POISON WATER: delante de quien está adentro
+        for (float[] l : w.leaves) leaf(g, l, w.tick); // hojitas de las lianas de madera
         for (Shot s : w.shots) if (s.w.aqua && !s.dead && s.iceT == 0) aquaBlob(g, s); // ACUA BENDER: cuerpo de agua azul, translúcido
         for (Shot s : w.shots) if (s.w.sand && !s.dead) sandCloud(g, s); // SAND STORM: tapa la vista
         for (int[] f : w.fogs) { // TOXIC FOG: niebla morada espesa encima de todo: no deja ver lo que hay adentro
@@ -584,6 +585,8 @@ public final class Renderer {
         for (int[] l : w.lavas) { float k = 1 - Math.max(0, (l[2] - (World.LAVA_LIFE - 80)) / 80f); if (k > 0 && (l[0] + l[1]) % 3 == 0) g.glow(l[0], l[1] - 2, 9 + (float) Math.sin(l[2] * .2f + l[0]) * 1.5f, alpha(0xFFFF6A10, .55f * k)); }
         for (Robot o : w.robots) if (o.alive() && o.whipT > 0) whip(g, o, w.tick);
         for (Robot o : w.robots) if (o.alive() && o.flyT > 0) flyFlames(g, o, w.tick); // FLAME FLY
+        for (Robot o : w.robots) if (o.alive() && (o.zapT > 0 || o.voltT > 0)) { float k = o.voltT > 0 && o.voltT < Robot.VOLT_RUN ? 1 : .55f; g.glow(o.px, o.py - 27, 30 + (w.tick % 3) * 3, alpha(0xFFFFE23A, .45f * k)); // brillo eléctrico
+            if (o.voltT > 0 && o.voltT < Robot.VOLT_RUN) for (int i = 1; i <= 4; i++) g.glow(o.px - o.voltVx * i * 9, o.py - 27 - o.voltVy * i * 9, 20 - i * 3, alpha(0xFFFFF27A, .4f - i * .08f)); } // estela del VOLT RUSH
         for (int[] f : w.fires) tongue(g, f[0], f[1] + 3, Math.min(4, 2 + f[2] / 25f) - (float) Math.sin(f[2] * .2f + f[0]) * .4f, f[2], f[0] * 7 + f[1], .5f); // madera ardiendo
         for (int i = 0; i < w.robots.length; i++) { Robot o = w.robots[i]; if (o.burnT > 0 && o.alive()) for (int q = 0; q < 3; q++) { int a = w.tick + q * 9; tongue(g, o.px - 7 + q * 7, o.py - o.h * (.35f + .25f * (q % 2)), 2.2f + .8f * (float) Math.sin(a * .25f), a, i * 31 + q, .55f); } } // QUEMADO: llamitas encima
         for (P p : ps) {
@@ -985,10 +988,14 @@ public final class Renderer {
         for (int i = 0; i + 1 < n; i++) g.line(v[2 * i], v[2 * i + 1], v[2 * i + 2], v[2 * i + 3], 0xFF1F4A16, Shot.VINE_W * 2 + 2.4f);
         for (int i = 0; i + 1 < n; i++) g.line(v[2 * i], v[2 * i + 1], v[2 * i + 2], v[2 * i + 3], i % 4 < 2 ? 0xFF4F9134 : 0xFF3E7A2A, Shot.VINE_W * 2);
         if (n > 0) g.line(v[2 * n - 2], v[2 * n - 1], s.x, s.y, 0xFF4F9134, Shot.VINE_W * 2);
-        for (int i = 3; i < n; i += 5) { int i0 = Math.max(0, i - 1); float x = v[2 * i], y = v[2 * i + 1], tx = x - v[2 * i0], ty = y - v[2 * i0 + 1], tn = Math.max(.01f, (float) Math.hypot(tx, ty)), nx = -ty / tn, ny = tx / tn;
-            int side = i / 5 % 2 == 0 ? 1 : -1; float lx = x + nx * side * (Shot.VINE_W + 4), ly = y + ny * side * (Shot.VINE_W + 4), sw = (float) Math.sin(s.age * .15f + i) * 1.2f;
-            g.line(x, y, lx, ly, 0xFF2F6420, 1.2f); g.poly(ellipseRot(lx + nx * side * 3 + sw, ly + ny * side * 3, 4.6f, 2.4f, (float) Math.atan2(ny * side, nx * side)), 0xFF6CC04A, 0xFF2F6420, .8f); }
+        for (int i = 2; i < n; i += Shot.LEAF_EVERY) { int i0 = Math.max(0, i - 1); float x = v[2 * i], y = v[2 * i + 1], tx = x - v[2 * i0], ty = y - v[2 * i0 + 1], tn = Math.max(.01f, (float) Math.hypot(tx, ty)), nx = -ty / tn, ny = tx / tn;
+            int side = i / Shot.LEAF_EVERY % 2 == 0 ? 1 : -1; float lx = x + nx * side * (Shot.VINE_W + 2), ly = y + ny * side * (Shot.VINE_W + 2), sw = (float) Math.sin(s.age * .15f + i) * 1.2f, la = (float) Math.atan2(ny * side, nx * side);
+            float ex = lx + nx * side * 5 + sw, ey = ly + ny * side * 5; g.line(x, y, lx, ly, 0xFF2F6420, 1.4f); g.poly(ellipseRot(ex, ey, 6.5f, 3.2f, la), 0xFF6CC04A, 0xFF2F6420, .9f); g.line(lx, ly, ex + (float) Math.cos(la) * 5, ey + (float) Math.sin(la) * 5, 0xFF3E7A2A, .7f); } // hojitas con su nervio
         float a = s.ang; g.poly(ellipseRot(s.x, s.y, 5.5f, 4, a), 0xFF7CC94A, 0xFF1F4A16, 1); g.circle(s.x + (float) Math.cos(a) * 3, s.y + (float) Math.sin(a) * 3, 1.6f, 0xFFB8E87A, 0, 0);
+    }
+    void leaf(Gfx g, float[] l, int tick) {
+        float nx = l[2], ny = l[3], lx = l[0] + nx * (Shot.VINE_W + 2), ly = l[1] + ny * (Shot.VINE_W + 2), sw = (float) Math.sin(tick * .05f + l[0] * .1f) * .8f, la = (float) Math.atan2(ny, nx);
+        float ex = lx + nx * 5 + sw, ey = ly + ny * 5; g.line(l[0], l[1], lx, ly, 0xFF2F6420, 1.4f); g.poly(ellipseRot(ex, ey, 6.5f, 3.2f, la), 0xFF6CC04A, 0xFF2F6420, .9f); g.line(lx, ly, ex + (float) Math.cos(la) * 5, ey + (float) Math.sin(la) * 5, 0xFF3E7A2A, .7f);
     }
     static float[] ellipseRot(float x, float y, float rx, float ry, float a) { int n = 10; float[] p = new float[n * 2]; float c = (float) Math.cos(a), s = (float) Math.sin(a);
         for (int i = 0; i < n; i++) { float t = i * 6.2832f / n, ex = (float) Math.cos(t) * rx, ey = (float) Math.sin(t) * ry; p[2 * i] = x + ex * c - ey * s; p[2 * i + 1] = y + ex * s + ey * c; } return p; }

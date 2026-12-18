@@ -75,6 +75,12 @@ public final class Robot {
     public static final float FREEZE = 150; public static final int FROZEN_MAX = 600, BOLT_STUN = 40;
     /** FLAME FLY: cuánto dura el vuelo, la velocidad y cada cuánto queman las lenguas. */
     public static final int FLY_TIME = 200, FLY_HIT = 8; public static final float FLY_V = 5.2f; public int flyT; public Wpn flyW;
+    /** ELECTROCUTADO: rayos recorriendo el cuerpo y vibrando, sin moverse (ZAP_T = 1 s). Reemplaza a las estrellitas en todo lo eléctrico. */
+    public static final int ZAP_T = 60; public int zapT;
+    public void zap(int t) { stunT = Math.max(stunT, t); zapT = Math.max(zapT, t); }
+    /** VOLT RUSH: vibra cargando (VOLT_CHARGE) y sale disparado (VOLT_RUN cuadros a VOLT_V) hacia la cruceta o la mira, atravesando y electrocutando a los rivales. */
+    public static final int VOLT_CHARGE = 16, VOLT_RUN = 20; public static final float VOLT_V = 10; public int voltT, voltHit; public float voltVx, voltVy; public Wpn voltW;
+    public boolean volting() { return voltT > 0; }
     public static final int PEND_TIME = 420; public int knockT, knockCd, beamT, trapAim = 1, lassoFree, killedBy = -1, lassoT, lassoBy, flinchT, stunT, stompCd, thrownT, rollT; public float aim = 0; public boolean aiming; int xTap; public int lastSlot = 3; /** Doble toque de X: la mira vuelve al frente. */ public static final int DOUBLE_TAP = 16; int thrownBy, airJumps; Robot[] all; Robot hitBody, stompOn; boolean ghost, stompHit;
     /** Equipo: los del mismo equipo no se hacen daño. En todos contra todos cada uno tiene el suyo. */
     public int team;
@@ -107,9 +113,9 @@ public final class Robot {
     /** El otro personaje ocupa espacio: no se atraviesan, salvo mientras uno va lanzado. */
     boolean body(int x, int y, int hh) {
         hitBody = null;
-        if (all == null || ghost || thrownT > 0) return false;
+        if (all == null || ghost || thrownT > 0 || voltT > 0) return false;
         for (Robot o : all) {
-            if (o == this || !o.alive() || o.thrownT > 0) continue;
+            if (o == this || !o.alive() || o.thrownT > 0 || o.voltT > 0) continue; // el VOLT RUSH atraviesa a los demás
             if (Math.abs(x - o.px) < HW * 2 && y > o.py - o.h && y - hh < o.py) { hitBody = o; return true; }
         }
         return false;
@@ -144,7 +150,7 @@ public final class Robot {
         hp = maxHp; armor = (1 << PIECES) - 1; deadT = 0; droneShot = null; invuln = 90; vx = vy = 0; rope = 0; slideT = 0; h = STAND_H;
         int[] p = g.freeSpot(this); px = p[0]; py = p[1];
         for (int i = 0; i < SLOTS; i++) { ammo[i] = loadout[i].clip; reload[i] = 0; delay[i] = 0; charge[i] = 0; }
-        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; flyT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 0; xTap = 0; lastSlot = 3;
+        wallDir = 0; wallT = 0; wallLock = 0; windT = 0; fireT = 0; stunT = 0; knockT = 0; knockCd = 0; pendWpn = -1; iceShards = 0; soakT = 0; dashT = 0; flyT = 0; zapT = 0; voltT = 0; mudT = 0; snowT = 0; whipT = 0; whipCd = 0; springCd = 0; tpShot = null; bubble = null; caged = null; whirl = null; cageImm = 0; burnT = 0; burnMove = 0; frozenT = 0; chill = 0; iceImm = 0; stompCd = 0; thrownT = 0; rollT = 0; aim = 0; xTap = 0; lastSlot = 3;
         g.fx(Fx.SPAWN, px, py - 27, id, 0);
     }
     public void damage(World g, float d, float kx, float ky, int by, float hx, float hy) {
@@ -153,7 +159,7 @@ public final class Robot {
         if (by >= 0 && by != id && by < g.robots.length && g.robots[by].team == team) return;
         if (g.run != null && g.run.truce(by, id)) return; // bases en línea: antes de la pelea final no se dañan entre ellos // sin fuego amigo
         if (by == id) d *= .6f;
-        if (g.dmgElem == Wpn.E_ELEC && (soakT > 0 || wet)) { d *= 2; stunT = Math.max(stunT, BOLT_STUN); if (g.tick - shockT > 20) { shockT = g.tick; g.fx(Fx.SHOCK, px, py - h / 2f, 0, id); } } // combo: eléctrico contra MOJADO
+        if (g.dmgElem == Wpn.E_ELEC && (soakT > 0 || wet)) { d *= 2; zap(ZAP_T); if (g.tick - shockT > 20) { shockT = g.tick; g.fx(Fx.SHOCK, px, py - h / 2f, 0, id); } } // combo: eléctrico contra MOJADO
         if (g.dmgElem == Wpn.E_FIRE && frozenT > 0) { d *= 1.5f; thaw(g); g.fx(Fx.SHOCK, px, py - h / 2f, 1, id); } // combo: el fuego derrite el hielo y pega fuerte
         if (sliding() && thrownT == 0) { // golpe al deslizarse: sale lanzado en la dirección del golpe y pierde poca vida
             float s = kx != 0 ? Math.signum(kx) : hx < px ? 1 : -1;
@@ -207,6 +213,7 @@ public final class Robot {
             float v = w.speed * (w.parts > 1 && w.stagger == 0 ? g.rng.r(.82f, 1.1f) : 1);
             float dx = (float) StrictMath.cos(a) * facing, dy = (float) StrictMath.sin(a);
             if (w.lasso) g.proton(this, mx, my, dx, dy);
+            else if (w.volt) { if (i == 0) { voltW = w; voltT = VOLT_CHARGE + VOLT_RUN; voltHit = 0; float n = Math.max(.01f, (float) StrictMath.hypot(dx, dy)); voltVx = dx / n; voltVy = dy / n; rope = 0; } }
             else if (w.fly) { if (i == 0) { flyW = w; flyT = FLY_TIME; vy = Math.min(vy, -3); rollT = 20; } }
             else if (w.drone) { if (droneShot == null || droneShot.dead) { Shot sh = g.spawn(w, id, mx, my, dx * w.speed, dy * w.speed); if (sh != null) { droneShot = sh; sh.ang = (float) StrictMath.atan2(dy, dx); } } }
             else if (w.trap) { float[] tv = TRAP_V[trapAim]; g.spawn(w, id, mx, my, facing * tv[0] + vx * .3f, tv[1]); }
@@ -253,6 +260,8 @@ public final class Robot {
     private void action(World g, int btn, int in, boolean freshDir) {
         boolean up = (in & Input.UP) != 0, down = (in & Input.DOWN) != 0;
         boolean side = freshDir && ((in & Input.LEFT) != 0 ^ (in & Input.RIGHT) != 0);
+        if (btn == Input.A && flyT > 0) { flyT = Math.min(flyT, 1); return; } // volando: A otra vez adelanta la onda de fuego (no se usan otras armas)
+        if (btn == Input.A && voltT > 0) return;
         if (btn == Input.A) { heldSlot = -1; heldBtn = btn; } // saltar o usar el gancho no corta el disparo mantenido
         if (btn == Input.A) {
             int ts = readyTrap();
@@ -349,7 +358,7 @@ public final class Robot {
         Terrain t = g.t;
         all = g.robots; ghost = false; ghost = body(px, py, h); // si aparecieron encimados, se separan solos
         if (ghost) { Robot o = hitBody; vx += (px != o.px ? Math.signum(px - o.px) : id < o.id ? -1 : 1) * .4f; }
-        if (stunT > 0) stunT--; if (stompCd > 0) stompCd--;
+        if (stunT > 0) stunT--; if (zapT > 0) zapT--; if (stompCd > 0) stompCd--;
         if (stunT > 0 || thrownT > 0) in = 0;
         if (knockT > 0) { if (--knockT == 0) knockCd = KNOCK_CD; in = 0; } else if (knockCd > 0) knockCd--; // golpeado: no se controla un instante
         if (flinchT > 0) { flinchT--; in &= ~(Input.LEFT | Input.RIGHT); } // breve tirón al recibir un impacto
@@ -397,6 +406,7 @@ public final class Robot {
             if (dirNow || --pendT <= 0) { int b = pending; pending = 0; action(g, b, in, fresh); }
         }
         if (windT > 0 && --windT == 0) fire(g, windSlot);
+        if (flyT > 0 || voltT > 0) heldSlot = -1; // volando o en el VOLT RUSH no se dispara
         if (heldSlot >= 0 && (in & heldBtn) != 0) trigger(g, heldSlot); else heldSlot = -1;
         if (heldSlot < 0 && tpShot != null) tpArmed = true;
         if (vy >= 0) jumping = false;
@@ -453,6 +463,13 @@ public final class Robot {
         boolean dashing = dashT > 0;
         if (flyT > 0 && (thrownT > 0 || frozenT > 0 || bubble != null || caged != null || !alive())) flyT = Math.min(flyT, 1);
         boolean flying = flyT > 0;
+        boolean volt = voltT > 0;
+        if (volt && (frozenT > 0 || bubble != null || caged != null || thrownT > 0)) { voltT = 0; volt = false; }
+        if (volt) { voltT--; rollT = 0;
+            if (voltT >= VOLT_RUN) { vx = 0; vy = 0; // carga: vibra en el lugar
+                if (voltT == VOLT_RUN) { int fx0 = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), fy0 = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
+                    if (fx0 != 0 || fy0 != 0) { float n = (float) StrictMath.hypot(fx0, fy0); voltVx = fx0 / n; voltVy = fy0 / n; } if (voltVx != 0) facing = voltVx > 0 ? 1 : -1; g.fx(Fx.ZAP, px, py - 20, 2, id); } }
+            else { vx = voltVx * VOLT_V; vy = voltVy * VOLT_V; g.voltHits(this); if (voltT == 0) { vx *= .35f; vy *= .35f; } } }
         if (flying) { flyT--; int fx0 = ((in & Input.RIGHT) != 0 ? 1 : 0) - ((in & Input.LEFT) != 0 ? 1 : 0), fy0 = ((in & Input.DOWN) != 0 ? 1 : 0) - ((in & Input.UP) != 0 ? 1 : 0);
             float k = fx0 != 0 && fy0 != 0 ? .7071f : 1; vx += (fx0 * FLY_V * k - vx) * .16f; vy += (fy0 * FLY_V * k - vy) * .16f; if (fx0 != 0) facing = fx0; rollT = 20; airJumps = 1;
             if (flyT % FLY_HIT == 0) g.flyBurn(this);
@@ -461,7 +478,7 @@ public final class Robot {
         if (dashing) { dashT--; vx = dashVx; vy = dashVy; // GUST DASH: va derecho, sin gravedad, y empuja a quien atraviesa
             for (Robot o : g.robots) if (o != this && o.alive() && (dashHit & 1 << o.id) == 0 && Math.abs(o.px - px) < HW * 2 + 6 && o.py > py - h - 4 && o.py - o.h < py + 4) {
                 dashHit |= 1 << o.id; o.damage(g, 8, 0, 0, id, o.px, o.py - o.h / 2f); o.vx = Math.signum(dashVx == 0 ? facing : dashVx) * 8; o.vy = -4.5f; o.thrownT = Math.max(o.thrownT, 20); o.thrownBy = id; } }
-        if (rope < 2 && !dashing && !flying) vy = Math.min(lassoT > 0 ? .7f : goo ? .7f : wet ? 3.2f : 10, vy + (goo ? GRAV * .12f : wet ? GRAV * .4f : GRAV)); // POISON WATER: flota, casi no baja // atrapado o en el agua: cae despacio (MOJADO solo camina lento)
+        if (rope < 2 && !dashing && !flying && !volt) vy = Math.min(lassoT > 0 ? .7f : goo ? .7f : wet ? 3.2f : 10, vy + (goo ? GRAV * .12f : wet ? GRAV * .4f : GRAV)); // POISON WATER: flota, casi no baja // atrapado o en el agua: cae despacio (MOJADO solo camina lento)
         if (wallDir != 0) vy = Math.min(vy, WALL_SLIDE);
         if (vy > 0 && rope < 2 && Math.abs(vx) > 6) vx *= .97f;
         boolean wasGround = grounded; float preVx = vx, preVy = vy;

@@ -3,7 +3,7 @@ import java.util.ArrayList;
 /** Estado completo de una partida. Avanza con step(entradas) a 60 ticks por segundo, sin leer el reloj ni el dispositivo. */
 public final class World {
     /** Versión de las reglas: dos teléfonos solo juegan en línea si coincide. */
-    public static final int RULES = 54;
+    public static final int RULES = 55;
     /** Versión de reglas para jugar en línea: incluye las armas de armas.txt, así ambos teléfonos deben tener las mismas. */
     public static int rules() { return Wpn.signature == 0 ? RULES : RULES ^ Wpn.signature & 0x7FFFFF00; }
     public final Terrain t; public final Rng rng;
@@ -311,7 +311,7 @@ public final class World {
             for (Prop p : props) if (!p.gone && (p.kind == Terrain.METAL || p.kind == Terrain.COMPUTER) && !seen.contains(p)) { float ex = p.x + p.w / 2f, ey = p.y + p.h / 2f, d = (float) StrictMath.hypot(ex - cx, ey - cy); // el metal conduce
                 if (d < best && (k > 0 || (ex - hx) * facing > -16) && sight(cx, cy, ex, ey)) { best = d; tgt = p; tx = ex; ty = ey; } }
             if (tgt == null) { if (k == 0) bolt(ALL_ET != null ? ALL_ET : w, owner, hx, hy, dx, dy); return; } // nada cerca: sale como ELECTRIC THUNDER
-            if (tgt instanceof Robot) { Robot r = (Robot) tgt; done |= 1 << r.id; r.damage(this, dmg, Math.signum(tx - cx + .1f) * w.knock, -1, owner, tx, ty); r.stunT = Math.max(r.stunT, k == 0 ? Robot.BOLT_STUN : Robot.BOLT_STUN / 2); }
+            if (tgt instanceof Robot) { Robot r = (Robot) tgt; done |= 1 << r.id; r.damage(this, dmg, Math.signum(tx - cx + .1f) * w.knock, -1, owner, tx, ty); r.zap(k == 0 ? Robot.ZAP_T : Robot.ZAP_T * 2 / 3); }
             else if (tgt instanceof BaseRun.Foe) { BaseRun.Foe f = (BaseRun.Foe) tgt; seen.add(f); run.hurtAt(this, f, dmg); f.stunT = Math.max(f.stunT, Robot.BOLT_STUN / 2); }
             else { seen.add(tgt); hurt((Prop) tgt, dmg); }
             Fx f = fx(Fx.ARC, cx, cy, 1, owner); f.c = tx; f.d = ty; f.b = facing; segDrones(cx, cy, tx, ty, owner);
@@ -535,7 +535,7 @@ public final class World {
         if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive) { float fy = (f.y + f.top()) / 2f, d = (float) StrictMath.hypot(f.x - hx, fy - hy); if (d < best && sight(hx, hy, f.x, fy)) { best = d; tf = f; tr = null; } }
         if (tr == null && tf == null) { bolt(ALL_ET != null ? ALL_ET : w, owner, hx, hy, dx, dy); return; } // nada cerca: como ELECTRIC THUNDER (azul), hacia donde apuntas
         float tx = tr != null ? tr.px : tf.x, ty = tr != null ? tr.py - tr.h / 2f : (tf.y + tf.top()) / 2f;
-        if (tr != null) { tr.damage(this, w.dmg, Math.signum(tx - hx + .1f) * w.knock, -1.5f, owner, tx, ty); tr.stunT = Math.max(tr.stunT, Robot.BOLT_STUN); }
+        if (tr != null) { tr.damage(this, w.dmg, Math.signum(tx - hx + .1f) * w.knock, -1.5f, owner, tx, ty); tr.zap(Robot.ZAP_T); }
         else { run.hurtAt(this, tf, w.dmg); tf.stunT = Math.max(tf.stunT, Robot.BOLT_STUN); }
         Fx f = fx(Fx.ARC, hx, hy, 0, owner); f.c = tx; f.d = ty; f.b = facing; segDrones(hx, hy, tx, ty, owner);
     }
@@ -560,7 +560,7 @@ public final class World {
         if (run != null) { int ri = run.roomAt(x, s.y); if (ri >= 0) top = Math.max(top, run.rooms.get(ri)[1]); } // en las bases, desde el techo de la habitación
         while (y > top && !t.solid(x, y - 1)) y--; int y0 = y; // desde el techo (o bien arriba)
         y = Math.max(y, (int) s.y - 40); while (y < t.H - 1 && y < s.y + 260 && !t.solid(x, y + 1)) y++;
-        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.stunT = Math.max(r.stunT, Robot.BOLT_STUN / 2); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); }
+        for (Robot r : robots) if (r.alive() && r.id != s.owner && Math.abs(r.px - x) < 12 && r.py > y0 && r.py - r.h < y + 2) { r.zap(Robot.ZAP_T); r.damage(this, w.dmg, Math.signum(r.px - x + .1f) * w.knock, -2, s.owner, x, r.py - 27); }
         if (run != null) for (int k = y0; k < y; k += 8) if (run.boltFoe(this, x, k, w.dmg)) break;
         if (anyDrone()) for (int k = y0; k < y; k += 10) hitDrone(x, k, 12, s.owner);
         explode(x, y, 14, w.dmg * .5f, 6, 1.2f, s.owner);
@@ -636,7 +636,7 @@ public final class World {
         for (int i = 0; i < 110; i++) {
             cx += dx * 3; cy += dy * 3;
             Robot hit = null; for (Robot r : robots) if (r.id != owner && r.alive() && r.hits(cx, cy)) { hit = r; break; }
-            if (hit != null) { hit.stunT = Math.max(hit.stunT, Robot.BOLT_STUN); hit.damage(this, w.dmg, dx * w.knock, -.5f, owner, cx, cy); break; }
+            if (hit != null) { hit.zap(Robot.ZAP_T); hit.damage(this, w.dmg, dx * w.knock, -.5f, owner, cx, cy); break; }
             if (hitDrone(cx, cy, 7, owner)) break;
             if (run != null && run.boltFoe(this, cx, cy, w.dmg)) break;
             if (t.solid((int) cx, (int) cy)) { fx(Fx.CHIPS, cx, cy, 3, 0); break; }
@@ -731,12 +731,35 @@ public final class World {
         if (anyIce) meltIce(cx, cy, (int) FLY_R, true);
         hitDrone(cx, cy, FLY_R, r.id);
     }
+    /** VOLT RUSH: a quien atraviesa (una vez cada uno) lo electrocuta: daño, rayos y un segundo sin moverse. También destruye drones y prende la niebla. */
+    public void voltHits(Robot r) {
+        float cx = r.px, cy = r.py - r.h / 2f, dmg = r.voltW == null ? 14 : r.voltW.dmg;
+        for (Robot o : robots) if (o != r && o.alive() && !r.ally(o) && (r.voltHit & 1 << o.id) == 0 && Math.abs(o.px - cx) < Robot.HW * 2 + 6 && o.py > cy - r.h / 2f - 6 && o.py - o.h < cy + r.h / 2f + 6) {
+            r.voltHit |= 1 << o.id; int pe = dmgElem; dmgElem = Wpn.E_ELEC; o.damage(this, dmg, r.voltVx * 1.5f, -1.5f, r.id, o.px, o.py - o.h / 2f); dmgElem = pe; o.zap(Robot.ZAP_T); fx(Fx.ZAP, o.px, o.py - o.h / 2f, 2, r.id); }
+        if (run != null) for (BaseRun.Foe f : run.foes) if (f.alive && f.hit(cx, cy, 14) && tick % 6 == 0) { run.hurtAt(this, f, dmg); f.stunT = Math.max(f.stunT, Robot.ZAP_T); }
+        hitDrone(cx, cy, 18, r.id); if (tick % 3 == 0) fx(Fx.ZAP, cx, cy, 0, r.id);
+    }
+    /** Agua sobre la arena del SAND STORM: se vuelve barro que cae y deja charcos (como el MUD BALL). */
+    void sandMud() {
+        for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.w.sand || s.dead) continue;
+            boolean mud = wet(s.y);
+            for (int j = 0; j < shots.size() && !mud; j++) { Shot o = shots.get(j); if (o.dead || o.wait > 0 || o.iceT > 0 || o.w.element != Wpn.E_WATER) continue;
+                if (o.w.cloud ? Math.abs(o.x - s.x) < Shot.CLOUD_W + 20 && s.y > o.y && s.y < o.y + 260 : touches(o, s.x, s.y) || Math.abs(o.x - s.x) < 34 && Math.abs(o.y - s.y) < 26) mud = true; }
+            if (!mud) continue;
+            s.dead = true; Wpn mb = Wpn.ALL[Wpn.index("MUD BALL")]; fx(Fx.SPLASH, s.x, s.y, 5, s.owner);
+            for (int k = 0; k < MUD_DROPS; k++) { Shot m = spawn(mb, s.owner, s.x - 30 + k * 60f / (MUD_DROPS - 1), s.y + rng.r(-8, 8), rng.r(-10, 10) / 10f, rng.r(0, 10) / 10f); if (m != null) m.skip = s.owner; }
+        }
+    }
+    public static final int MUD_DROPS = 6;
+    /** Hojitas de las lianas que quedaron como madera {x, y, nx, ny}: se dibujan mientras la madera donde nacen siga ahí. */
+    public final ArrayList<float[]> leaves = new ArrayList<>();
+    void leafStep() { if (tick % 20 != 0) return; for (int i = leaves.size() - 1; i >= 0; i--) { float[] l = leaves.get(i); if (t.at((int) l[0], (int) l[1]) != Terrain.WOOD) leaves.remove(i); } }
     /** FLAME FLY al acabarse: una onda de fuego en círculo, hecha de llamas del FLAMER. */
     public static final int RING_N = 28;
     public void fireRing(float x, float y, int owner) {
         Wpn fl = Wpn.ALL[Wpn.index("FLAMER")];
         for (int k = 0; k < RING_N; k++) { float a = k * 6.2831853f / RING_N, c = (float) StrictMath.cos(a), s = (float) StrictMath.sin(a);
-            for (int j = 0; j < 2; j++) { Shot sh = spawn(fl, owner, x + c * (8 + j * 6), y + s * (8 + j * 6), c * (4.2f + j * 1.4f), s * (4.2f + j * 1.4f)); if (sh != null) sh.life = 34 + j * 6; } }
+            for (int j = 0; j < 2; j++) { Shot sh = spawn(fl, owner, x + c * (8 + j * 6), y + s * (8 + j * 6), c * (4.2f + j * 1.4f), s * (4.2f + j * 1.4f)); if (sh != null) { sh.life = 34 + j * 6; sh.skip = owner; } } } // al que vuela no lo quema
         fx(Fx.FIRE, x, y, 1, owner); fx(Fx.SMOKE, x, y, 1, owner);
     }
     /** MOTHER EARTH: la liana queda en el escenario como madera verde (con hojas de adorno), salvo donde hay alguien o ya hay terreno. */
@@ -751,8 +774,8 @@ public final class World {
                     boolean body = false; for (Robot o : robots) if (o.alive() && o.hits(xx, yy)) { body = true; break; } if (body) continue;
                     float j2 = Pillar.jag(xx / 2, yy / 2); t.set(xx, yy, Terrain.WOOD); t.tex[yy * t.W + xx] = j2 < .4f ? 0xFF3E7A2A : j2 < .8f ? 0xFF4F9134 : 0xFF2F6420;
                     minx = Math.min(minx, xx); maxx = Math.max(maxx, xx); miny = Math.min(miny, yy); maxy = Math.max(maxy, yy); } } }
-        for (int i = 3; i < s.vineN; i += 5) { float x = s.vine[2 * i], y = s.vine[2 * i + 1]; int side = i / 5 % 2 == 0 ? 1 : -1; // hojitas de adorno (no son sólidas)
-            for (int ly = -2; ly <= 2; ly++) for (int lx = 0; lx <= 5; lx++) { int xx = (int) x + side * (Shot.VINE_W + lx), yy = (int) y + ly - lx / 2; if (Math.abs(ly) > 2 - lx / 3 || xx < 0 || yy < 0 || xx >= t.W || yy >= t.H || t.at(xx, yy) != 0) continue; t.set(xx, yy, Terrain.DECOR); t.tex[yy * t.W + xx] = lx > 3 ? 0xFF7CC94A : 0xFF5FAE3A; } }
+        for (int i = 2; i < s.vineN; i += Shot.LEAF_EVERY) { int i0 = Math.max(0, i - 1); float x = s.vine[2 * i], y = s.vine[2 * i + 1], tx = x - s.vine[2 * i0], ty = y - s.vine[2 * i0 + 1], tn = Math.max(.01f, (float) StrictMath.hypot(tx, ty)), nx = -ty / tn, ny = tx / tn;
+            int side = i / Shot.LEAF_EVERY % 2 == 0 ? 1 : -1; if (t.at((int) x, (int) y) == Terrain.WOOD) leaves.add(new float[]{x, y, nx * side, ny * side}); } // hojitas (solo adorno) pegadas a la madera
         if (minx <= maxx) t.markArea(minx - 10, miny - 10, maxx + 10, maxy + 10);
     }
     /** ROCK PILAR: el pilar sale del suelo bajo la X (o de la superficie, si la X quedó dentro de la tierra), del color de esa plataforma. */
@@ -781,7 +804,7 @@ public final class World {
             r.step(this, i < in.length ? in[i] : 0);
             if (r.burnT > 0) { r.burnMove += Math.min(6, Math.abs(r.px - ox)); if (og && r.vy < -2 && ovy >= -2) r.burnMove += Robot.BURN_JUMP; if (r.burnMove >= Robot.BURN_OUT) r.douse(this); } } } // moverse y saltar apaga
         sAcc += shotRate; while (sAcc >= 1) { sAcc -= 1; for (int i = 0; i < shots.size(); i++) { Shot s = shots.get(i); if (!s.dead) { dmgElem = s.w.element; s.step(this); dmgElem = -1; if (s.w.element == Wpn.E_FIRE) igniteWood(s.x, s.y, 5); if (s.dead && s.w.jet && (s.age + i) % 3 == 0) fx(Fx.JET, s.x, s.y, 0, s.owner).b = s.vx >= 0 ? 1 : -1; } } droneHits(); }
-        windPush(); iceWater(); fireIce(); iceSea(); if (!lavas.isEmpty() && anyIce && tick % 4 == 0) for (int[] l : lavas) meltIce(l[0], l[1] - 2, 6, true);
+        windPush(); iceWater(); sandMud(); leafStep(); fireIce(); iceSea(); if (!lavas.isEmpty() && anyIce && tick % 4 == 0) for (int[] l : lavas) meltIce(l[0], l[1] - 2, 6, true);
         stepBurns(); if (!powders.isEmpty()) stepPowders(); if (!fogs.isEmpty()) stepFogs(); if (!muds.isEmpty()) stepMuds(); if (!lavas.isEmpty()) stepLavas();
         for (Robot r : robots) if (r.soakT > 0) r.soakT--;
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).dead) shots.remove(i);
